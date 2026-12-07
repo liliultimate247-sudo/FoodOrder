@@ -1,0 +1,56 @@
+@model IEnumerable<Motorbike>
+@{
+    ViewData["Title"] = "Motorbikes";
+}
+<h2>Motorbikes</h2>
+<p>
+    <a asp-action="Export">Download CSV</a>
+</p>
+<table class="table table-bordered table-sm align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>@Html.DisplayNameFor(m => m.Name)</th>
+            <th>Brand</th>
+            <th>Category</th>
+            <th>@Html.DisplayNameFor(m => m.EngineCapacity)</th>
+            <th>@Html.DisplayNameFor(m => m.Price)</th>
+            <th>@Html.DisplayNameFor(m => m.DiscountPercent)</th>
+            <th>@Html.DisplayNameFor(m => m.SalePrice)</th>
+            <th>@Html.DisplayNameFor(m => m.StockQuantity)</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>
+                    @* asp-route-id adds the id to the URL: /Motorbike/Details/3 *@
+                    <a asp-action="Details" asp-route-id="@item.Id">@item.Name</a>
+                    @* IsNew is computed by the Model; the view only shows it *@
+                    @if (item.IsNew)
+                    {
+                        <span class="badge bg-success">New</span>
+                    }
+                </td>
+                @* Navigation properties: follow the links to brand and category *@
+                <td>@item.Brand?.Name</td>
+                <td>@item.Category?.Name</td>
+                <td>@Html.DisplayFor(m => item.EngineCapacity)</td>
+                <td>@Html.DisplayFor(m => item.Price)</td>
+                <td>@Html.DisplayFor(m => item.DiscountPercent)</td>
+                @* Formatted as "29.925.000 VND" by [DisplayFormat] *@
+                <td>@Html.DisplayFor(m => item.SalePrice)</td>
+                <td>
+                    @if (item.InStock)
+                    {
+                        @item.StockQuantity
+                    }
+                    else
+                    {
+                        <span class="badge bg-danger">Out of stock</span>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

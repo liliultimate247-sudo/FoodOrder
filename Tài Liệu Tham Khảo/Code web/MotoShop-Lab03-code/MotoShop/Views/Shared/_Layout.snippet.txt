@@ -1,0 +1,24 @@
+@* 1) Menu items, after Privacy *@
+<li class="nav-item">
+    <a class="nav-link text-dark"
+       asp-controller="Catalog" asp-action="Index">Catalog</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link text-dark"
+       asp-controller="Customer" asp-action="Index">Customers</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link text-dark"
+       asp-controller="Order" asp-action="Index">Orders</a>
+</li>
+
+@* 2) Messages, directly above @RenderBody(). Reading TempData removes the value,
+   so each message is shown exactly once, on the page after the redirect *@
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-success">@TempData["Message"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}

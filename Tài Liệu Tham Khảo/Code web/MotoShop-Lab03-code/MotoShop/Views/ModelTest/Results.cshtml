@@ -1,0 +1,27 @@
+@* Shared by all test pages; the title is set in ModelTestController *@
+@model IEnumerable<TestResult>
+@{
+    var number = 1;
+}
+<h2>@ViewData["Title"]</h2>
+<p>
+    Passed <strong>@(Model.Count(r => r.Passed))</strong> of
+    <strong>@(Model.Count())</strong> test cases.
+</p>
+<table class="table table-bordered table-sm">
+    <thead class="table-light">
+        <tr><th>#</th><th>Test case</th><th>Result</th><th>Detail</th></tr>
+    </thead>
+    <tbody>
+        @foreach (var result in Model)
+        {
+            @* Green row for a passed test, red row for a failed test *@
+            <tr class="@(result.Passed ? "table-success" : "table-danger")">
+                <td>@(number++)</td>
+                <td>@result.Name</td>
+                <td>@(result.Passed ? "Passed" : "Failed")</td>
+                <td>@result.Detail</td>
+            </tr>
+        }
+    </tbody>
+</table>

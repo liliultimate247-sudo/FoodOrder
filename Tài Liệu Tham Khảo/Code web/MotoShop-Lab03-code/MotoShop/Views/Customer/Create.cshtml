@@ -1,0 +1,35 @@
+@model CustomerInput
+@{
+    ViewData["Title"] = "New customer";
+}
+<h2>New customer</h2>
+
+@* The error comes from the Model (Customer constructor), passed on by the controller *@
+@if (ViewData["Error"] != null)
+{
+    <div class="alert alert-danger">@ViewData["Error"]</div>
+}
+
+@* The form tag helper adds the hidden anti-forgery token automatically *@
+<form asp-action="Create" method="post" class="w-50">
+    @* asp-for creates name="FullName", so the value binds to CustomerInput.FullName *@
+    <label asp-for="FullName" class="form-label"></label>
+    <input asp-for="FullName" class="form-control mb-2" />
+    <label asp-for="Email" class="form-label"></label>
+    <input asp-for="Email" class="form-control mb-2" />
+    <label asp-for="Phone" class="form-label"></label>
+    <input asp-for="Phone" class="form-control mb-2" />
+    <label asp-for="DateOfBirth" class="form-label"></label>
+    <input asp-for="DateOfBirth" type="date" class="form-control mb-2" />
+
+    @* Nested object: name="Address.Street" binds to input.Address.Street *@
+    <label asp-for="Address.Street" class="form-label"></label>
+    <input asp-for="Address.Street" class="form-control mb-2" />
+    <label asp-for="Address.Ward" class="form-label"></label>
+    <input asp-for="Address.Ward" class="form-control mb-2" />
+    <label asp-for="Address.City" class="form-label"></label>
+    <input asp-for="Address.City" class="form-control mb-3" />
+
+    <button type="submit" class="btn btn-primary">Create</button>
+    <a asp-action="Index" class="btn btn-link">Cancel</a>
+</form>

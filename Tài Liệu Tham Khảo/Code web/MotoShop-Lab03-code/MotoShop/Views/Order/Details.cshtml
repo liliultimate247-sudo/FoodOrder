@@ -1,0 +1,62 @@
+@model Order
+@{
+    ViewData["Title"] = $"Order #{Model.Id}";
+}
+<h2>Order #@Model.Id</h2>
+<dl class="row">
+    <dt class="col-sm-3">Customer</dt>
+    <dd class="col-sm-9">@Model.Customer.FullName (@Model.Customer.Phone)</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.OrderDate)</dt>
+    <dd class="col-sm-9">@Html.DisplayFor(m => m.OrderDate)</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.Status)</dt>
+    <dd class="col-sm-9">
+        <span class="badge bg-primary">@Model.Status.GetDisplayName()</span>
+    </dd>
+</dl>
+<table class="table table-bordered table-sm">
+    <thead class="table-light">
+        <tr>
+            <th>Motorbike</th><th>Unit price</th><th>Quantity</th><th>Line total</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model.Items)
+        {
+            <tr>
+                <td>@item.Motorbike.Name</td>
+                <td>@Html.DisplayFor(m => item.UnitPrice)</td>
+                <td>@item.Quantity</td>
+                <td>@Html.DisplayFor(m => item.LineTotal)</td>
+            </tr>
+        }
+    </tbody>
+    <tfoot>
+        <tr>
+            <th colspan="3">@Html.DisplayNameFor(m => m.Total)</th>
+            <th>@Html.DisplayFor(m => m.Total)</th>
+        </tr>
+    </tfoot>
+</table>
+
+@* Each button posts to an action; the view only shows the buttons that make sense,
+   but the Model still rejects a wrong action (try it with the browser tools) *@
+<div class="d-flex gap-2">
+    @if (Model.Status == OrderStatus.Pending)
+    {
+        <form asp-action="Confirm" asp-route-id="@Model.Id" method="post">
+            <button class="btn btn-success">Confirm</button>
+        </form>
+    }
+    @if (Model.Status == OrderStatus.Confirmed)
+    {
+        <form asp-action="Deliver" asp-route-id="@Model.Id" method="post">
+            <button class="btn btn-primary">Mark delivered</button>
+        </form>
+    }
+    @if (Model.Status == OrderStatus.Pending || Model.Status == OrderStatus.Confirmed)
+    {
+        <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+            <button class="btn btn-outline-danger">Cancel order</button>
+        </form>
+    }
+</div>

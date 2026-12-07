@@ -1,0 +1,25 @@
+@model IEnumerable<Order>
+@{
+    ViewData["Title"] = "Orders";
+}
+<h2>Orders</h2>
+<p><a asp-action="Create" class="btn btn-primary btn-sm">New order</a></p>
+<table class="table table-bordered table-sm">
+    <thead class="table-light">
+        <tr>
+            <th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th>Total</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var o in Model)
+        {
+            <tr>
+                <td><a asp-action="Details" asp-route-id="@o.Id">#@o.Id</a></td>
+                <td>@o.Customer.FullName</td>
+                <td>@Html.DisplayFor(m => o.OrderDate)</td>
+                <td>@o.Status.GetDisplayName()</td>
+                <td>@Html.DisplayFor(m => o.Total)</td>
+            </tr>
+        }
+    </tbody>
+</table>

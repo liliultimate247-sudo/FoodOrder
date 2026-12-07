@@ -1,0 +1,53 @@
+@* The view only displays: every number was calculated by SalesReportBuilder *@
+@model SalesReportViewModel
+@{
+    ViewData["Title"] = "Sales report";
+}
+<h2>Sales report</h2>
+<p>
+    Total revenue: <strong>@Model.TotalRevenue.ToString("N0") VND</strong> ·
+    Average order value: <strong>@Model.AverageOrderValue.ToString("N0") VND</strong>
+</p>
+
+<h4>Revenue by brand</h4>
+<table class="table table-bordered table-sm w-75">
+    <thead class="table-light">
+        <tr><th>Brand</th><th>Units sold</th><th>Revenue</th></tr>
+    </thead>
+    <tbody>
+        @foreach (var row in Model.RevenueByBrand)
+        {
+            <tr>
+                <td>@row.Brand</td>
+                <td>@row.UnitsSold</td>
+                <td>@row.Revenue.ToString("N0") VND</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<h4>Top 3 best sellers</h4>
+<table class="table table-bordered table-sm w-75">
+    <thead class="table-light">
+        <tr><th>Motorbike</th><th>Units sold</th><th>Revenue</th></tr>
+    </thead>
+    <tbody>
+        @foreach (var row in Model.TopSellers)
+        {
+            <tr>
+                <td>@row.Motorbike</td>
+                <td>@row.UnitsSold</td>
+                <td>@row.Revenue.ToString("N0") VND</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<h4>Orders by status</h4>
+<ul>
+    @* Each dictionary entry has a Key (the status) and a Value (the count) *@
+    @foreach (var entry in Model.OrdersByStatus)
+    {
+        <li>@entry.Key: @entry.Value</li>
+    }
+</ul>

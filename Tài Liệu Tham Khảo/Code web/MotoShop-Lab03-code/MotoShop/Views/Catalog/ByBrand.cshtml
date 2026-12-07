@@ -1,0 +1,16 @@
+@model Brand
+@{
+    ViewData["Title"] = Model.Name;
+}
+<h2>@Model.Name (@Model.Country)</h2>
+@* Brand.Motorbikes is the navigation property filled in SeedData *@
+<p>@Model.Motorbikes.Count motorbike(s) from this brand.</p>
+<ul>
+    @foreach (var bike in Model.Motorbikes)
+    {
+        <li>
+            <a asp-action="Item" asp-route-id="@bike.Id">@bike.Name</a>:
+            @Html.DisplayFor(m => bike.SalePrice)
+        </li>
+    }
+</ul>

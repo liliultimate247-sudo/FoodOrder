@@ -1,0 +1,38 @@
+@model OrderInput
+@{
+    ViewData["Title"] = "New order";
+}
+<h2>New order</h2>
+
+@if (ViewData["Error"] != null)
+{
+    <div class="alert alert-danger">@ViewData["Error"]</div>
+}
+
+<form asp-action="Create" method="post" class="w-75">
+    <label asp-for="CustomerId" class="form-label">Customer</label>
+    @* ViewBag.Customers is the SelectList prepared by OrderController.FillLists() *@
+    <select asp-for="CustomerId" asp-items="ViewBag.Customers"
+            class="form-select mb-3"></select>
+
+    <table class="table table-sm">
+        <thead><tr><th>Motorbike</th><th style="width:120px">Quantity</th></tr></thead>
+        <tbody>
+            @* for (not foreach): asp-for="Lines[i]..." creates indexed names such as
+               Lines[0].MotorbikeId, which bind back into the list *@
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                <tr>
+                    <td>
+                        <select asp-for="Lines[i].MotorbikeId"
+                                asp-items="ViewBag.Motorbikes" class="form-select">
+                            <option value="0">(none)</option>
+                        </select>
+                    </td>
+                    <td><input asp-for="Lines[i].Quantity" class="form-control" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <button type="submit" class="btn btn-primary">Create order</button>
+</form>

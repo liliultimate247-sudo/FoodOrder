@@ -1,0 +1,13 @@
+using MotoShop.Data.Repositories;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllersWithViews();
+
+// Register the repositories. Singleton: one shared instance for the whole application,
+// which keeps the in-memory data alive between requests.
+builder.Services.AddSingleton<IMotorbikeRepository, InMemoryMotorbikeRepository>();
+builder.Services.AddSingleton<ICustomerRepository, InMemoryCustomerRepository>();
+builder.Services.AddSingleton<IOrderRepository, InMemoryOrderRepository>();
+
+var app = builder.Build();

@@ -1,0 +1,28 @@
+@model IEnumerable<Category>
+@{
+    ViewData["Title"] = "Categories";
+}
+<h2>Motorbike categories</h2>
+<table class="table table-bordered table-sm">
+    <thead class="table-light">
+        <tr>
+            @* DisplayNameFor reads the [Display(Name = ...)] of each property *@
+            <th>@Html.DisplayNameFor(m => m.Name)</th>
+            <th>@Html.DisplayNameFor(m => m.TransmissionName)</th>
+            <th>@Html.DisplayNameFor(m => m.Slug)</th>
+            <th>@Html.DisplayNameFor(m => m.Description)</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                @* DisplayFor applies [DisplayFormat], e.g. NullDisplayText *@
+                <td>@Html.DisplayFor(m => item.Name)</td>
+                <td>@Html.DisplayFor(m => item.TransmissionName)</td>
+                <td>@Html.DisplayFor(m => item.Slug)</td>
+                <td>@Html.DisplayFor(m => item.Description)</td>
+            </tr>
+        }
+    </tbody>
+</table>

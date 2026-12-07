@@ -1,0 +1,21 @@
+@model ImageUploadInput
+@{
+    ViewData["Title"] = "Upload image";
+}
+<h2>Upload an image for @ViewData["BikeName"]</h2>
+
+@if (ViewData["Error"] != null)
+{
+    <div class="alert alert-danger">@ViewData["Error"]</div>
+}
+
+@* enctype="multipart/form-data" is required to send a file *@
+<form asp-action="Upload" method="post" enctype="multipart/form-data" class="w-50">
+    @* Hidden field: sends MotorbikeId back with the file *@
+    <input asp-for="MotorbikeId" type="hidden" />
+    <input asp-for="Image" type="file" accept=".jpg,.jpeg,.png,.webp"
+           class="form-control mb-3" />
+    <button type="submit" class="btn btn-primary">Upload</button>
+    <a asp-controller="Motorbike" asp-action="Details" asp-route-id="@Model.MotorbikeId"
+       class="btn btn-link">Cancel</a>
+</form>

@@ -1,0 +1,41 @@
+@model Motorbike
+@{
+    ViewData["Title"] = Model.Name;
+}
+<h2>@Model.Name</h2>
+<div class="row">
+    <div class="col-md-5">
+        @* ImageUrl is set by MediaController.Upload (Exercise 5) *@
+        @if (Model.ImageUrl != null)
+        {
+            <img src="@Model.ImageUrl" alt="@Model.Name" class="img-fluid border" />
+        }
+        else
+        {
+            <p class="text-muted">No image yet.</p>
+        }
+    </div>
+    <div class="col-md-7">
+        <dl class="row">
+            <dt class="col-sm-5">Brand</dt>
+            <dd class="col-sm-7">@Model.Brand?.Name</dd>
+            <dt class="col-sm-5">Category</dt>
+            <dd class="col-sm-7">@Model.Category?.Name</dd>
+            <dt class="col-sm-5">@Html.DisplayNameFor(m => m.EngineCapacity)</dt>
+            <dd class="col-sm-7">@Html.DisplayFor(m => m.EngineCapacity)</dd>
+            <dt class="col-sm-5">@Html.DisplayNameFor(m => m.Price)</dt>
+            <dd class="col-sm-7">@Html.DisplayFor(m => m.Price)</dd>
+            <dt class="col-sm-5">@Html.DisplayNameFor(m => m.SalePrice)</dt>
+            <dd class="col-sm-7">@Html.DisplayFor(m => m.SalePrice)</dd>
+            <dt class="col-sm-5">@Html.DisplayNameFor(m => m.StockQuantity)</dt>
+            <dd class="col-sm-7">@Model.StockQuantity</dd>
+            <dt class="col-sm-5">@Html.DisplayNameFor(m => m.ReleaseDate)</dt>
+            <dd class="col-sm-7">@Html.DisplayFor(m => m.ReleaseDate)</dd>
+        </dl>
+        @* Links to the other actions that work with this motorbike *@
+        <a asp-action="Data" asp-route-id="@Model.Id">JSON</a> |
+        <a asp-controller="Media" asp-action="Upload"
+           asp-route-id="@Model.Id">Upload image</a> |
+        <a asp-action="Index">Back to list</a>
+    </div>
+</div>

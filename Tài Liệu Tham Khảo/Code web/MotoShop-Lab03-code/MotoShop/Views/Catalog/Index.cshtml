@@ -1,0 +1,63 @@
+@model CatalogViewModel
+@{
+    ViewData["Title"] = "Catalog";
+    var f = Model.Filter;
+}
+<h2>Catalog</h2>
+
+@* method="get": the filter is sent in the query string, so the URL can be shared *@
+<form method="get" asp-action="Index" class="row g-2 mb-3">
+    <div class="col-md-2">
+        @* asp-items: the options come from the SelectList built by the controller *@
+        <select name="brand" asp-items="Model.BrandOptions" class="form-select">
+            <option value="">All brands</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <input name="minPrice" value="@f.MinPrice" placeholder="Min price"
+               class="form-control" />
+    </div>
+    <div class="col-md-2">
+        <input name="maxPrice" value="@f.MaxPrice" placeholder="Max price"
+               class="form-control" />
+    </div>
+    <div class="col-md-2">
+        <select name="sort" asp-items="Model.SortOptions" class="form-select"></select>
+    </div>
+    <div class="col-md-2 form-check pt-2">
+        <input type="checkbox" name="inStockOnly" value="true" checked="@f.InStockOnly"
+               class="form-check-input" id="stock" />
+        <label for="stock" class="form-check-label">In stock only</label>
+    </div>
+    <div class="col-md-2"><button class="btn btn-primary">Filter</button></div>
+</form>
+
+<p>@Model.TotalCount motorbike(s) found. Page @f.Page of @Model.TotalPages.</p>
+<table class="table table-bordered table-sm">
+    <thead class="table-light">
+        <tr><th>Model name</th><th>Brand</th><th>Sale price</th><th>Stock</th></tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model.Items)
+        {
+            <tr>
+                <td><a asp-action="Item" asp-route-id="@item.Id">@item.Name</a></td>
+                <td>@item.Brand?.Name</td>
+                <td>@Html.DisplayFor(m => item.SalePrice)</td>
+                <td>@item.StockQuantity</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@* Each page link repeats the current filter, so changing page keeps the filter *@
+<nav>
+    @for (var p = 1; p <= Model.TotalPages; p++)
+    {
+        var css = p == f.Page ? "btn-primary" : "btn-outline-primary";
+        <a asp-action="Index" asp-route-brand="@f.Brand"
+           asp-route-minPrice="@f.MinPrice" asp-route-maxPrice="@f.MaxPrice"
+           asp-route-inStockOnly="@f.InStockOnly" asp-route-sort="@f.Sort"
+           asp-route-page="@p" class="btn btn-sm @css">@p</a>
+    }
+</nav>

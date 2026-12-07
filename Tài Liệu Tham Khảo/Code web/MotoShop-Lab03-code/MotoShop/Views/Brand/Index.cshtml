@@ -1,0 +1,29 @@
+@* The view receives the list of brands from BrandController *@
+@model IEnumerable<Brand>
+@{
+    ViewData["Title"] = "Brands";
+}
+<h2>Motorbike brands</h2>
+<p>@Model.Count() brands in the sample data.</p>
+<table class="table table-bordered table-sm">
+    <thead class="table-light">
+        <tr>
+            <th>Id</th><th>Code</th><th>Name</th>
+            <th>Country</th><th>Founded</th><th>Active</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var brand in Model)
+        {
+            <tr>
+                <td>@brand.Id</td>
+                <td>@brand.Code</td>
+                <td>@brand.Name</td>
+                @* Country is optional (string?), so a null value needs a fallback *@
+                <td>@(brand.Country ?? "(unknown)")</td>
+                <td>@brand.FoundedYear</td>
+                <td>@(brand.IsActive ? "Yes" : "No")</td>
+            </tr>
+        }
+    </tbody>
+</table>

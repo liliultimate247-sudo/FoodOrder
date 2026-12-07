@@ -1,0 +1,16 @@
+@model Customer
+@{
+    ViewData["Title"] = Model.FullName;
+}
+<h2>@Model.FullName</h2>
+<dl class="row">
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.Email)</dt>
+    <dd class="col-sm-9">@Model.Email</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.Phone)</dt>
+    <dd class="col-sm-9">@Model.Phone</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.DateOfBirth)</dt>
+    <dd class="col-sm-9">@Html.DisplayFor(m => m.DateOfBirth) (age @Model.Age)</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.Address)</dt>
+    <dd class="col-sm-9">@Model.Address</dd>
+</dl>
+<a asp-action="Index">Back to list</a>
