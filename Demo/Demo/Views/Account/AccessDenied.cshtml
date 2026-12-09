@@ -1,0 +1,9 @@
+@{
+    ViewData["Title"] = "Không có quyền truy cập";
+}
+
+<div class="alert alert-danger mt-4">
+    <h4>@ViewData["Title"]</h4>
+    <p>Bạn không có quyền truy cập vào trang này.</p>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-secondary">Về trang chủ</a>
+</div>

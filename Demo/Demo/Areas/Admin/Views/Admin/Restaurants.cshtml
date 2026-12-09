@@ -1,0 +1,79 @@
+@model IEnumerable<Restaurant>
+@{
+    ViewData["Title"] = "Danh sách hồ sơ nhà hàng";
+    var selectedStatus = ViewData["SelectedStatus"] as RestaurantApprovalStatus?;
+}
+
+<h2 class="mb-3">@ViewData["Title"]</h2>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success">@TempData["SuccessMessage"]</div>
+}
+
+<div class="mb-3">
+    <a asp-action="Restaurants" class="btn btn-sm @(selectedStatus == null ? "btn-primary" : "btn-outline-primary")">Tất cả</a>
+    <a asp-action="Restaurants" asp-route-status="@RestaurantApprovalStatus.Pending" class="btn btn-sm @(selectedStatus == RestaurantApprovalStatus.Pending ? "btn-warning" : "btn-outline-warning")">Chờ duyệt</a>
+    <a asp-action="Restaurants" asp-route-status="@RestaurantApprovalStatus.Approved" class="btn btn-sm @(selectedStatus == RestaurantApprovalStatus.Approved ? "btn-success" : "btn-outline-success")">Đã duyệt</a>
+    <a asp-action="Restaurants" asp-route-status="@RestaurantApprovalStatus.Rejected" class="btn btn-sm @(selectedStatus == RestaurantApprovalStatus.Rejected ? "btn-danger" : "btn-outline-danger")">Đã từ chối</a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">Không có hồ sơ nhà hàng nào.</div>
+}
+else
+{
+    <table class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>Tên nhà hàng</th>
+                <th>Địa chỉ</th>
+                <th>Chủ sở hữu</th>
+                <th>Trạng thái</th>
+                <th>Ngày tạo</th>
+                <th style="width: 240px;">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>@item.Name</td>
+                    <td>@item.Address</td>
+                    <td>@(item.Owner?.FullName ?? item.Owner?.Email ?? item.OwnerId)</td>
+                    <td>
+                        @switch (item.ApprovalStatus)
+                        {
+                            case RestaurantApprovalStatus.Pending:
+                                <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                                break;
+                            case RestaurantApprovalStatus.Approved:
+                                <span class="badge bg-success">Đã duyệt</span>
+                                break;
+                            case RestaurantApprovalStatus.Rejected:
+                                <span class="badge bg-danger">Đã từ chối</span>
+                                break;
+                        }
+                    </td>
+                    <td>@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>
+                        <a asp-action="RestaurantDetails" asp-route-id="@item.Id" class="btn btn-sm btn-info text-white">Chi tiết</a>
+                        @if (item.ApprovalStatus != RestaurantApprovalStatus.Approved)
+                        {
+                            <form asp-action="ApproveRestaurant" asp-route-id="@item.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                            </form>
+                        }
+                        @if (item.ApprovalStatus != RestaurantApprovalStatus.Rejected)
+                        {
+                            <form asp-action="RejectRestaurant" asp-route-id="@item.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-danger">Reject</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
