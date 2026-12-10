@@ -1,5 +1,5 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="vi">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,39 +9,110 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/FoodOrder.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">FoodOrder</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+<body class="d-flex flex-column min-vh-100 bg-light">
+    <header class="sticky-top">
+        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm py-2">
+            <div class="container">
+                <a class="navbar-brand fw-bold d-flex align-items-center gap-2 text-brand" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="brand-badge">FO</span>
+                    <span>FoodOrder</span>
+                </a>
+
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                        aria-controls="mainNavbar" aria-expanded="false" aria-label="Mở menu điều hướng">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
+
+                <div class="collapse navbar-collapse" id="mainNavbar">
+                    <form class="d-flex my-2 my-lg-0 mx-lg-auto navbar-search" asp-controller="Home" asp-action="Index" method="get" role="search">
+                        <div class="input-group">
+                            <input class="form-control" type="search" name="searchTerm" placeholder="Tìm nhà hàng, món ăn..." aria-label="Tìm nhà hàng hoặc món ăn" />
+                            <button class="btn btn-brand" type="submit">Tìm</button>
+                        </div>
+                    </form>
+
+                    <ul class="navbar-nav ms-lg-3 align-items-lg-center gap-lg-1">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
+
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            if (User.IsInRole("Customer"))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#" title="Chờ tích hợp route Cart">Giỏ hàng</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#" title="Chờ tích hợp route Order">Đơn hàng của tôi</a>
+                                </li>
+                            }
+
+                            if (User.IsInRole("RestaurantOwner"))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#" title="Chờ tích hợp route RestaurantOwner">Quản lý nhà hàng</a>
+                                </li>
+                            }
+
+                            if (User.IsInRole("Driver"))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#" title="Chờ tích hợp route Driver">Đơn giao hàng</a>
+                                </li>
+                            }
+
+                            if (User.IsInRole("Admin"))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#" title="Chờ tích hợp route Admin">Quản trị hệ thống</a>
+                                </li>
+                            }
+
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle fw-semibold text-dark" href="#" id="userMenuDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    @User.Identity.Name
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="userMenuDropdown">
+                                    <li><a class="dropdown-item" href="#" title="Chờ tích hợp route Profile">Hồ sơ cá nhân</a></li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li><a class="dropdown-item text-danger" href="#" title="Chờ tích hợp route Logout">Đăng xuất</a></li>
+                                </ul>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" href="#" title="Chờ tích hợp route Login">Đăng nhập</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="btn btn-brand btn-sm ms-lg-1 mt-2 mt-lg-0 px-3" href="#" title="Chờ tích hợp route Register">Đăng ký</a>
+                            </li>
+                        }
                     </ul>
                 </div>
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
+
+    <div class="container flex-grow-1 py-4">
+        <main role="main">
             @RenderBody()
         </main>
     </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - FoodOrder - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+    <footer class="bg-white border-top py-3 mt-auto text-muted">
+        <div class="container d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small">
+            <div>
+                &copy; 2026 <strong class="text-brand">FoodOrder</strong> - Đặt đồ ăn trực tuyến nhanh chóng.
+            </div>
+            <div class="d-flex gap-3">
+                <a class="text-decoration-none text-muted" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+                <a class="text-decoration-none text-muted" asp-area="" asp-controller="Home" asp-action="Privacy">Chính sách</a>
+            </div>
         </div>
     </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
