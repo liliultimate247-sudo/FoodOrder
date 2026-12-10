@@ -1,0 +1,16 @@
+@model OrderStatus
+@* Display Template: được dùng bởi mọi @Html.DisplayFor(...) của giá trị OrderStatus,
+   vì tên tệp trùng khớp với tên kiểu dữ liệu *@
+@{
+    string css = Model switch
+    {
+        OrderStatus.Placed => "bg-warning text-dark",
+        OrderStatus.Accepted => "bg-info text-dark",
+        OrderStatus.Preparing => "bg-primary",
+        OrderStatus.Delivering => "bg-brand",
+        OrderStatus.Delivered => "bg-success",
+        OrderStatus.Cancelled => "bg-danger",
+        _ => "bg-secondary"
+    };
+}
+<span class="badge @css">@Model.GetDisplayName()</span>

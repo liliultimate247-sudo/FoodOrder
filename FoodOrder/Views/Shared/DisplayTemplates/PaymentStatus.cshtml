@@ -1,0 +1,11 @@
+@model PaymentStatus
+@{
+    string css = Model switch
+    {
+        PaymentStatus.Paid => "text-success",
+        PaymentStatus.Failed => "text-danger",
+        PaymentStatus.Refunded => "text-primary",
+        _ => "text-muted"
+    };
+}
+<span class="fw-semibold @css">@Model.GetDisplayName()</span>

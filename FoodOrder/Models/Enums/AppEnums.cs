@@ -1,38 +1,41 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace FoodOrder.Models.Enums;
 
+// [Display(Name = ...)] dùng cho EnumExtensions.GetDisplayName() để hiển thị tiếng Việt trên view
 public enum OrderStatus
 {
-    Placed = 0,
-    Accepted = 1,
-    Preparing = 2,
-    Delivering = 3,
-    Delivered = 4,
-    Cancelled = 5
+    [Display(Name = "Đã đặt")] Placed = 0,
+    [Display(Name = "Quán đã nhận")] Accepted = 1,
+    [Display(Name = "Đang chuẩn bị")] Preparing = 2,
+    [Display(Name = "Đang giao")] Delivering = 3,
+    [Display(Name = "Đã giao")] Delivered = 4,
+    [Display(Name = "Đã hủy")] Cancelled = 5
 }
 
 public enum PaymentMethod
 {
-    CashOnDelivery = 0,
-    OnlineSandbox = 1
+    [Display(Name = "Thanh toán khi nhận hàng (COD)")] CashOnDelivery = 0,
+    [Display(Name = "Thanh toán online (Sandbox)")] OnlineSandbox = 1
 }
 
 public enum PaymentStatus
 {
-    Pending = 0,
-    Paid = 1,
-    Failed = 2,
-    Refunded = 3
+    [Display(Name = "Chờ thanh toán")] Pending = 0,
+    [Display(Name = "Đã thanh toán")] Paid = 1,
+    [Display(Name = "Thanh toán thất bại")] Failed = 2,
+    [Display(Name = "Đã hoàn tiền")] Refunded = 3
 }
 
 public enum RestaurantStatus
 {
-    PendingApproval = 0,
-    Approved = 1,
-    Suspended = 2
+    [Display(Name = "Chờ duyệt")] PendingApproval = 0,
+    [Display(Name = "Đã duyệt")] Approved = 1,
+    [Display(Name = "Tạm khóa")] Suspended = 2
 }
 
 public enum VoucherDiscountType
 {
-    FixedAmount = 0,
-    Percentage = 1
+    [Display(Name = "Giảm số tiền cố định")] FixedAmount = 0,
+    [Display(Name = "Giảm theo phần trăm")] Percentage = 1
 }

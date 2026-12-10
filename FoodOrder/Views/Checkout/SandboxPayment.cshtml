@@ -1,0 +1,42 @@
+@model Order
+@{
+    ViewData["Title"] = "Thanh toán online (Sandbox)";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <section class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="sandbox-header p-4 text-white">
+                <div class="small text-uppercase fw-semibold opacity-75">Cổng thanh toán giả lập</div>
+                <h1 class="h4 fw-bold mb-0">FoodOrder Pay Sandbox</h1>
+            </div>
+            <div class="card-body p-4">
+                <div class="alert alert-info small py-2">
+                    Đây là môi trường thử nghiệm: không cần nhập thẻ và không có tiền thật bị trừ.
+                </div>
+
+                <dl class="row mb-4">
+                    <dt class="col-5 text-muted fw-normal">Mã đơn hàng</dt>
+                    <dd class="col-7 fw-semibold">@Model.OrderCode</dd>
+                    <dt class="col-5 text-muted fw-normal">Nhà hàng</dt>
+                    <dd class="col-7">@Model.Restaurant.Name</dd>
+                    <dt class="col-5 text-muted fw-normal">Trạng thái</dt>
+                    <dd class="col-7">@Html.DisplayFor(m => m.PaymentStatus)</dd>
+                    <dt class="col-5 text-muted fw-normal">Số tiền</dt>
+                    <dd class="col-7 fs-4 fw-bold text-brand">@Model.TotalAmount.ToString("N0") đ</dd>
+                </dl>
+
+                <form asp-action="SandboxPayment" asp-route-id="@Model.Id" method="post" class="d-grid gap-2">
+                    <button type="submit" name="success" value="true" class="btn btn-brand py-2">Xác nhận thanh toán</button>
+                    <button type="submit" name="success" value="false" class="btn btn-outline-secondary">Mô phỏng thanh toán thất bại</button>
+                </form>
+
+                <div class="text-center mt-3">
+                    <a asp-controller="CustomerOrder" asp-action="Details" asp-route-id="@Model.Id" class="small text-muted text-decoration-none">
+                        Để sau, xem chi tiết đơn hàng
+                    </a>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>

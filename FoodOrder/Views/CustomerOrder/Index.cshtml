@@ -1,0 +1,105 @@
+@model CustomerOrderListViewModel
+@{
+    ViewData["Title"] = "Đơn hàng của tôi";
+    var filters = new (string? Key, string Label)[]
+    {
+        (null, "Tất cả"),
+        ("active", "Đang xử lý"),
+        ("delivered", "Đã giao"),
+        ("cancelled", "Đã hủy")
+    };
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item">
+            <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-brand">Trang chủ</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Đơn hàng của tôi</li>
+    </ol>
+</nav>
+
+<h1 class="h3 fw-bold mb-3">Đơn hàng của tôi</h1>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+    @foreach (var f in filters)
+    {
+        var isActive = Model.Filter == f.Key;
+        <a asp-action="Index" asp-route-filter="@f.Key"
+           class="btn btn-sm rounded-pill px-3 @(isActive ? "btn-brand" : "btn-outline-brand")"
+           aria-current="@(isActive ? "page" : null)">@f.Label</a>
+    }
+</div>
+
+@if (!Model.Orders.Any())
+{
+    <div class="bg-white rounded-4 p-5 text-center shadow-sm">
+        <h2 class="h5 fw-bold mb-2">Chưa có đơn hàng nào</h2>
+        <p class="text-muted mb-3">Các đơn bạn đặt sẽ hiển thị tại đây.</p>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-brand px-4">Đặt món ngay</a>
+    </div>
+}
+else
+{
+    <div class="d-grid gap-3">
+        @foreach (var order in Model.Orders)
+        {
+            var itemSummary = string.Join(", ", order.OrderItems.Select(i => $"{i.Quantity}× {i.MenuItem.Name}"));
+            <article class="card border-0 shadow-sm rounded-4 order-card">
+                <div class="card-body p-3 p-md-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <h2 class="h6 fw-bold mb-0">@order.Restaurant.Name</h2>
+                            <div class="small text-muted">
+                                Mã đơn <span class="fw-semibold text-dark">@order.OrderCode</span>
+                                &bull; @order.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                            </div>
+                        </div>
+                        @Html.DisplayFor(m => order.Status)
+                    </div>
+
+                    <p class="small text-muted mb-3 text-truncate" title="@itemSummary">@itemSummary</p>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="small">
+                            <span class="text-muted">Tổng tiền:</span>
+                            <span class="fw-bold text-brand">@order.TotalAmount.ToString("N0") đ</span>
+                            <span class="text-muted">&bull; @order.PaymentMethod.GetDisplayName() &bull;</span>
+                            @Html.DisplayFor(m => order.PaymentStatus)
+                        </div>
+                        <div class="d-flex gap-2">
+                            @if (order.Status == OrderStatus.Placed)
+                            {
+                                <form asp-action="Cancel" asp-route-id="@order.Id" method="post"
+                                      onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn @order.OrderCode?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Hủy đơn</button>
+                                </form>
+                            }
+                            <a asp-action="Details" asp-route-id="@order.Id" class="btn btn-sm btn-outline-brand">Xem chi tiết</a>
+                        </div>
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav aria-label="Phân trang đơn hàng" class="mt-4">
+            <ul class="pagination justify-content-center">
+                <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@(Model.Page - 1)">Trước</a>
+                </li>
+                @for (var p = 1; p <= Model.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Page ? "active" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@p">@p</a>
+                    </li>
+                }
+                <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@(Model.Page + 1)">Sau</a>
+                </li>
+            </ul>
+        </nav>
+    }
+}

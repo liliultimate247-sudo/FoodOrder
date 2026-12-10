@@ -1,0 +1,135 @@
+@model ShoppingCart
+@{
+    ViewData["Title"] = "Giỏ hàng";
+    var warnings = ViewData["Warnings"] as List<string> ?? new List<string>();
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item">
+            <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-brand">Trang chủ</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Giỏ hàng</li>
+    </ol>
+</nav>
+
+<h1 class="h3 fw-bold mb-4">Giỏ hàng của bạn</h1>
+
+@foreach (var warning in warnings)
+{
+    <div class="alert alert-warning py-2">@warning</div>
+}
+
+@if (Model.IsEmpty)
+{
+    <div class="bg-white rounded-4 p-5 text-center shadow-sm">
+        <h2 class="h5 fw-bold mb-2">Giỏ hàng đang trống</h2>
+        <p class="text-muted mb-3">Hãy chọn một nhà hàng và thêm món bạn yêu thích nhé.</p>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-brand px-4">Khám phá nhà hàng</a>
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        <!-- Danh sách món -->
+        <div class="col-lg-8">
+            <section class="card border-0 shadow-sm rounded-4">
+                <div class="card-header bg-white border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 rounded-top-4">
+                    <div>
+                        <span class="text-muted small">Đặt món từ</span>
+                        <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@Model.RestaurantId"
+                           class="fw-bold text-decoration-none text-brand d-block">@Model.RestaurantName</a>
+                    </div>
+                    <form asp-action="Clear" method="post" onsubmit="return confirm('Xóa toàn bộ giỏ hàng?');">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Xóa toàn bộ</button>
+                    </form>
+                </div>
+
+                <ul class="list-group list-group-flush">
+                    @foreach (var line in Model.Items)
+                    {
+                        <li class="list-group-item p-3">
+                            <div class="d-flex gap-3">
+                                @if (!string.IsNullOrEmpty(line.ImageUrl))
+                                {
+                                    <img src="@line.ImageUrl" class="cart-thumb rounded-3 flex-shrink-0" alt="@line.Name" />
+                                }
+                                else
+                                {
+                                    <div class="cart-thumb rounded-3 flex-shrink-0 bg-secondary-subtle d-flex align-items-center justify-content-center text-muted small text-center p-1">
+                                        @line.Name
+                                    </div>
+                                }
+
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <h2 class="h6 fw-bold mb-1">@line.Name</h2>
+                                            @if (line.Options.Any())
+                                            {
+                                                <div class="small text-muted">Tùy chọn: @line.OptionsText</div>
+                                            }
+                                            @if (!string.IsNullOrEmpty(line.Note))
+                                            {
+                                                <div class="small text-muted fst-italic">Ghi chú: @line.Note</div>
+                                            }
+                                            <div class="small text-muted">@line.UnitPrice.ToString("N0") đ / phần</div>
+                                        </div>
+                                        <form asp-action="Remove" method="post">
+                                            <input type="hidden" name="lineId" value="@line.LineId" />
+                                            <button type="submit" class="btn btn-sm btn-link text-danger text-decoration-none p-0">Xóa</button>
+                                        </form>
+                                    </div>
+
+                                    <div class="d-flex justify-content-between align-items-center mt-2">
+                                        <div class="qty-control d-inline-flex align-items-center border rounded-pill">
+                                            <form asp-action="Decrease" method="post">
+                                                <input type="hidden" name="lineId" value="@line.LineId" />
+                                                <button type="submit" class="btn btn-sm btn-link text-brand text-decoration-none fw-bold px-3"
+                                                        aria-label="Giảm số lượng @line.Name">&minus;</button>
+                                            </form>
+                                            <span class="fw-semibold px-1" aria-label="Số lượng">@line.Quantity</span>
+                                            <form asp-action="Increase" method="post">
+                                                <input type="hidden" name="lineId" value="@line.LineId" />
+                                                <button type="submit" class="btn btn-sm btn-link text-brand text-decoration-none fw-bold px-3"
+                                                        aria-label="Tăng số lượng @line.Name"
+                                                        disabled="@(line.Quantity >= ShoppingCart.MaxQuantityPerLine)">+</button>
+                                            </form>
+                                        </div>
+                                        <span class="fw-bold text-brand">@line.LineTotal.ToString("N0") đ</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@Model.RestaurantId"
+               class="btn btn-outline-brand mt-3">&larr; Thêm món khác</a>
+        </div>
+
+        <!-- Tóm tắt -->
+        <div class="col-lg-4">
+            <aside class="card border-0 shadow-sm rounded-4 p-4 summary-sticky">
+                <h2 class="h5 fw-bold mb-3">Tóm tắt đơn hàng</h2>
+                <dl class="row small mb-0">
+                    <dt class="col-7 fw-normal text-muted">Tạm tính (@Model.TotalQuantity món)</dt>
+                    <dd class="col-5 text-end mb-2">@Model.SubTotal.ToString("N0") đ</dd>
+                    <dt class="col-7 fw-normal text-muted">Phí giao hàng</dt>
+                    <dd class="col-5 text-end mb-2">@ShoppingCart.DeliveryFee.ToString("N0") đ</dd>
+                </dl>
+                <hr />
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="fw-bold">Tổng cộng</span>
+                    <span class="fs-5 fw-bold text-brand">@Model.Total.ToString("N0") đ</span>
+                </div>
+                <a asp-controller="Checkout" asp-action="Index" class="btn btn-brand w-100 py-2">Tiến hành thanh toán</a>
+                @if (User.Identity?.IsAuthenticated != true)
+                {
+                    <p class="small text-muted text-center mt-2 mb-0">Bạn cần đăng nhập để đặt hàng.</p>
+                }
+            </aside>
+        </div>
+    </div>
+}

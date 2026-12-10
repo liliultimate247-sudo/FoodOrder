@@ -36,15 +36,18 @@
                             <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
 
+                        @* Giỏ hàng (Session) hiển thị cho khách vãng lai và Khách hàng đã đăng nhập *@
+                        @if (User.Identity?.IsAuthenticated != true || User.IsInRole("Customer"))
+                        {
+                            <vc:cart-summary />
+                        }
+
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             if (User.IsInRole("Customer"))
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link" href="#" title="Chờ tích hợp route Cart">Giỏ hàng</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="#" title="Chờ tích hợp route Order">Đơn hàng của tôi</a>
+                                    <a class="nav-link text-nowrap" asp-area="" asp-controller="CustomerOrder" asp-action="Index">Đơn hàng của tôi</a>
                                 </li>
                             }
 
@@ -97,6 +100,7 @@
 
     <div class="container flex-grow-1 py-4">
         <main role="main">
+            <partial name="_StatusMessage" />
             @RenderBody()
         </main>
     </div>
