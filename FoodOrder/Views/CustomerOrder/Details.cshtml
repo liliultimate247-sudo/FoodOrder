@@ -1,0 +1,168 @@
+@model Order
+@{
+    ViewData["Title"] = "Đơn hàng " + Model.OrderCode;
+    var steps = new[] { OrderStatus.Placed, OrderStatus.Accepted, OrderStatus.Preparing, OrderStatus.Delivering, OrderStatus.Delivered };
+    var currentIndex = Array.IndexOf(steps, Model.Status);
+    var canPayAgain = Model.PaymentMethod == PaymentMethod.OnlineSandbox
+                      && Model.Status != OrderStatus.Cancelled
+                      && (Model.PaymentStatus == PaymentStatus.Pending || Model.PaymentStatus == PaymentStatus.Failed);
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item">
+            <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-brand">Trang chủ</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-action="Index" class="text-decoration-none text-brand">Đơn hàng của tôi</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.OrderCode</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Đơn hàng @Model.OrderCode</h1>
+        <div class="text-muted small">Đặt lúc @Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+    </div>
+    <div class="fs-5">@Html.DisplayFor(m => m.Status)</div>
+</div>
+
+<!-- Trạng thái hiện tại -->
+<section class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    @if (Model.Status == OrderStatus.Cancelled)
+    {
+        <div class="text-center py-2">
+            <h2 class="h5 fw-bold text-danger mb-1">Đơn hàng đã bị hủy</h2>
+            @if (Model.UpdatedAt.HasValue)
+            {
+                <p class="small text-muted mb-0">Lúc @Model.UpdatedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
+            }
+        </div>
+    }
+    else
+    {
+        <ol class="order-progress list-unstyled d-flex justify-content-between mb-0">
+            @for (var i = 0; i < steps.Length; i++)
+            {
+                var state = i < currentIndex ? "done" : i == currentIndex ? "current" : "";
+                <li class="order-step @state" aria-current="@(i == currentIndex ? "step" : null)">
+                    <span class="order-step-dot">@(i < currentIndex ? "✓" : (i + 1).ToString())</span>
+                    <span class="order-step-label small">@steps[i].GetDisplayName()</span>
+                </li>
+            }
+        </ol>
+        @if (Model.Status == OrderStatus.Placed)
+        {
+            <p class="small text-muted text-center mt-3 mb-0">Đang chờ nhà hàng xác nhận. Bạn có thể hủy đơn trước khi quán nhận.</p>
+        }
+    }
+</section>
+
+<div class="row g-4">
+    <!-- Món đã đặt -->
+    <div class="col-lg-7">
+        <section class="card border-0 shadow-sm rounded-4">
+            <div class="card-header bg-white border-bottom p-3 rounded-top-4">
+                <h2 class="h6 fw-bold mb-0">
+                    Món đã đặt từ
+                    <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@Model.RestaurantId"
+                       class="text-brand text-decoration-none">@Model.Restaurant.Name</a>
+                </h2>
+            </div>
+            <ul class="list-group list-group-flush">
+                @foreach (var item in Model.OrderItems)
+                {
+                    var options = FoodOrder.Models.Cart.CartItemOption.FromJson(item.SelectedOptionsJson);
+                    <li class="list-group-item p-3 d-flex justify-content-between gap-3">
+                        <div>
+                            <div class="fw-semibold">@item.Quantity × @item.MenuItem.Name</div>
+                            @if (options.Any())
+                            {
+                                <div class="small text-muted">Tùy chọn: @string.Join(", ", options.Select(o => o.Name))</div>
+                            }
+                            @if (!string.IsNullOrEmpty(item.Note))
+                            {
+                                <div class="small text-muted fst-italic">Ghi chú: @item.Note</div>
+                            }
+                            <div class="small text-muted">@item.UnitPrice.ToString("N0") đ / phần</div>
+                        </div>
+                        <div class="fw-semibold text-nowrap">@((item.UnitPrice * item.Quantity).ToString("N0")) đ</div>
+                    </li>
+                }
+            </ul>
+            <div class="card-body border-top small">
+                <div class="d-flex justify-content-between mb-1">
+                    <span class="text-muted">Tạm tính</span><span>@Model.SubTotal.ToString("N0") đ</span>
+                </div>
+                <div class="d-flex justify-content-between mb-1">
+                    <span class="text-muted">Phí giao hàng</span><span>@Model.DeliveryFee.ToString("N0") đ</span>
+                </div>
+                @if (Model.DiscountAmount > 0)
+                {
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Giảm giá</span><span class="text-success">-@Model.DiscountAmount.ToString("N0") đ</span>
+                    </div>
+                }
+                <hr class="my-2" />
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">Tổng cộng</span>
+                    <span class="fs-5 fw-bold text-brand">@Model.TotalAmount.ToString("N0") đ</span>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Giao hàng & thanh toán -->
+    <div class="col-lg-5">
+        <section class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+            <h2 class="h6 fw-bold mb-3">Giao hàng</h2>
+            <dl class="small mb-0">
+                <dt class="text-muted fw-normal">Địa chỉ</dt>
+                <dd>@Model.DeliveryAddress</dd>
+                @if (!string.IsNullOrEmpty(Model.Note))
+                {
+                    <dt class="text-muted fw-normal">Ghi chú</dt>
+                    <dd>@Model.Note</dd>
+                }
+                <dt class="text-muted fw-normal">Tài xế</dt>
+                <dd class="mb-0">
+                    @if (Model.Driver != null)
+                    {
+                        @Model.Driver.User.FullName <span class="text-muted">(@Model.Driver.LicensePlate)</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted">Chưa có tài xế nhận đơn</span>
+                    }
+                </dd>
+            </dl>
+        </section>
+
+        <section class="card border-0 shadow-sm rounded-4 p-4">
+            <h2 class="h6 fw-bold mb-3">Thanh toán</h2>
+            <dl class="small mb-3">
+                <dt class="text-muted fw-normal">Phương thức</dt>
+                <dd>@Model.PaymentMethod.GetDisplayName()</dd>
+                <dt class="text-muted fw-normal">Trạng thái</dt>
+                <dd class="mb-0">@Html.DisplayFor(m => m.PaymentStatus)</dd>
+            </dl>
+
+            <div class="d-grid gap-2">
+                @if (canPayAgain)
+                {
+                    <a asp-controller="Checkout" asp-action="SandboxPayment" asp-route-id="@Model.Id" class="btn btn-brand">
+                        @(Model.PaymentStatus == PaymentStatus.Failed ? "Thanh toán lại" : "Thanh toán ngay")
+                    </a>
+                }
+                @if (Model.Status == OrderStatus.Placed)
+                {
+                    <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-grid"
+                          onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn này?');">
+                        <button type="submit" class="btn btn-outline-danger">Hủy đơn hàng</button>
+                    </form>
+                }
+            </div>
+        </section>
+    </div>
+</div>

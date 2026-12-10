@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = Model.Restaurant.Name;
     var restaurant = Model.Restaurant;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
 }
 
 <nav aria-label="breadcrumb" class="mb-3">
@@ -148,9 +149,23 @@ else
                                             <span class="text-brand fw-bold">@item.Price.ToString("N0") đ</span>
                                             @if (item.IsAvailable && restaurant.IsOpen)
                                             {
-                                                <button type="button" class="btn btn-sm btn-brand" disabled title="Chờ tích hợp giỏ hàng">
-                                                    Thêm vào giỏ
-                                                </button>
+                                                if (item.Options.Any(o => o.IsAvailable))
+                                                {
+                                                    @* Món có tùy chọn: mở hộp thoại chọn tùy chọn / số lượng / ghi chú *@
+                                                    <button type="button" class="btn btn-sm btn-brand"
+                                                            data-bs-toggle="modal" data-bs-target="#addItemModal-@item.Id">
+                                                        Thêm vào giỏ
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <form asp-controller="Cart" asp-action="Add" method="post">
+                                                        <input type="hidden" name="MenuItemId" value="@item.Id" />
+                                                        <input type="hidden" name="Quantity" value="1" />
+                                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                        <button type="submit" class="btn btn-sm btn-brand">Thêm vào giỏ</button>
+                                                    </form>
+                                                }
                                             }
                                         </div>
                                     </div>
@@ -161,5 +176,61 @@ else
                 }
             </div>
         </section>
+    }
+}
+
+<!-- Hộp thoại thêm món có tùy chọn (đặt ngoài card để không bị ảnh hưởng bởi overflow) -->
+@if (restaurant.IsOpen)
+{
+    foreach (var item in Model.MenuItems.Where(m => m.IsAvailable && m.Options.Any(o => o.IsAvailable)))
+    {
+        <div class="modal fade" id="addItemModal-@item.Id" tabindex="-1" aria-labelledby="addItemModalLabel-@item.Id" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form class="modal-content rounded-4 border-0" asp-controller="Cart" asp-action="Add" method="post">
+                    <input type="hidden" name="MenuItemId" value="@item.Id" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+                    <div class="modal-header">
+                        <div>
+                            <h2 class="modal-title h5 fw-bold" id="addItemModalLabel-@item.Id">@item.Name</h2>
+                            <div class="text-brand fw-semibold">@item.Price.ToString("N0") đ</div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+
+                    <div class="modal-body">
+                        <fieldset class="mb-3">
+                            <legend class="fs-6 fw-semibold">Tùy chọn</legend>
+                            @foreach (var option in item.Options.Where(o => o.IsAvailable))
+                            {
+                                <div class="form-check d-flex justify-content-between">
+                                    <span>
+                                        <input class="form-check-input" type="checkbox" name="OptionIds" value="@option.Id" id="opt-@item.Id-@option.Id" />
+                                        <label class="form-check-label" for="opt-@item.Id-@option.Id">@option.Name</label>
+                                    </span>
+                                    <span class="small text-muted">@(option.AdditionalPrice > 0 ? $"+{option.AdditionalPrice:N0} đ" : "Miễn phí")</span>
+                                </div>
+                            }
+                        </fieldset>
+
+                        <div class="row g-3">
+                            <div class="col-4">
+                                <label class="form-label fw-semibold" for="qty-@item.Id">Số lượng</label>
+                                <input class="form-control" type="number" name="Quantity" id="qty-@item.Id" value="1" min="1" max="@ShoppingCart.MaxQuantityPerLine" required />
+                            </div>
+                            <div class="col-8">
+                                <label class="form-label fw-semibold" for="note-@item.Id">Ghi chú</label>
+                                <input class="form-control" type="text" name="Note" id="note-@item.Id" maxlength="300" placeholder="Ví dụ: không hành" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-brand px-4">Thêm vào giỏ</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     }
 }

@@ -131,3 +131,119 @@ body {
 .pagination .page-link {
   color: var(--fo-brand);
 }
+
+/* ===== Giỏ hàng, Thanh toán & Đơn hàng ===== */
+.bg-brand {
+  background-color: var(--fo-brand) !important;
+  color: #ffffff;
+}
+
+.cart-thumb {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+}
+
+.min-w-0 {
+  min-width: 0;
+}
+
+.qty-control .btn {
+  line-height: 1.2;
+}
+
+.qty-control .btn:disabled {
+  opacity: 0.35;
+}
+
+@media (min-width: 992px) {
+  .summary-sticky {
+    position: sticky;
+    top: 88px;
+  }
+}
+
+.payment-option {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.payment-option:has(input:checked) {
+  border-color: var(--fo-brand) !important;
+  background-color: var(--fo-brand-soft);
+}
+
+.form-check-input:checked {
+  background-color: var(--fo-brand);
+  border-color: var(--fo-brand);
+}
+
+.sandbox-header {
+  background: linear-gradient(135deg, var(--fo-brand) 0%, #ff8a3d 100%);
+}
+
+.order-card {
+  transition: box-shadow 0.2s ease;
+}
+
+.order-card:hover {
+  box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Thanh tiến trình trạng thái đơn hàng */
+.order-progress {
+  position: relative;
+  gap: 0.5rem;
+}
+
+.order-progress::before {
+  content: "";
+  position: absolute;
+  top: 17px;
+  left: 10%;
+  right: 10%;
+  height: 3px;
+  background-color: #e9ecef;
+}
+
+.order-step {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.4rem;
+  color: #6c757d;
+}
+
+.order-step-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 3px solid #e9ecef;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.order-step.done .order-step-dot {
+  background-color: var(--fo-brand);
+  border-color: var(--fo-brand);
+  color: #ffffff;
+}
+
+.order-step.current .order-step-dot {
+  border-color: var(--fo-brand);
+  color: var(--fo-brand);
+  box-shadow: 0 0 0 4px var(--fo-brand-soft);
+}
+
+.order-step.done,
+.order-step.current {
+  color: var(--fo-text);
+  font-weight: 600;
+}
