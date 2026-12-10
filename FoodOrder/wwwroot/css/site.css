@@ -1,3 +1,10 @@
+:root {
+  --fo-brand: #ff5a1f;
+  --fo-brand-hover: #e04810;
+  --fo-brand-soft: #fff2ec;
+  --fo-text: #212529;
+}
+
 html {
   font-size: 14px;
 }
@@ -8,24 +15,119 @@ html {
   }
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-html {
-  position: relative;
-  min-height: 100%;
-}
-
 body {
-  margin-bottom: 60px;
+  color: var(--fo-text);
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+.text-brand {
+  color: var(--fo-brand) !important;
+}
+
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background-color: var(--fo-brand);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.btn-brand {
+  background-color: var(--fo-brand);
+  border-color: var(--fo-brand);
+  color: #ffffff;
+}
+
+.btn-brand:hover,
+.btn-brand:focus {
+  background-color: var(--fo-brand-hover);
+  border-color: var(--fo-brand-hover);
+  color: #ffffff;
+}
+
+.btn:focus,
+.btn:active:focus,
+.btn-link.nav-link:focus,
+.form-control:focus,
+.form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem #ffffff, 0 0 0 0.25rem rgba(255, 90, 31, 0.35);
+  border-color: var(--fo-brand);
+}
+
+.navbar-search {
+  width: 100%;
+  max-width: 420px;
+}
+
+.navbar .nav-link {
+  color: #374151;
+  font-weight: 500;
+}
+
+.navbar .nav-link:hover,
+.navbar .nav-link:focus {
+  color: var(--fo-brand);
+}
+
+.form-floating > .form-control-plaintext::placeholder,
+.form-floating > .form-control::placeholder {
   color: var(--bs-secondary-color);
   text-align: end;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+.form-floating > .form-control-plaintext:focus::placeholder,
+.form-floating > .form-control:focus::placeholder {
   text-align: start;
+}
+
+.hero-banner {
+  background: linear-gradient(135deg, #fff5f0 0%, #ffffff 100%);
+  border: 1px solid #ffe2d6;
+}
+
+.btn-outline-brand {
+  color: var(--fo-brand);
+  border-color: var(--fo-brand);
+}
+
+.btn-outline-brand:hover,
+.btn-outline-brand:focus {
+  background-color: var(--fo-brand);
+  border-color: var(--fo-brand);
+  color: #ffffff;
+}
+
+.restaurant-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.restaurant-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.08) !important;
+}
+
+.restaurant-card-img {
+  height: 190px;
+  object-fit: cover;
+  width: 100%;
+}
+
+.menu-card-img {
+  height: 150px;
+  object-fit: cover;
+  width: 100%;
+}
+
+.pagination .page-item.active .page-link {
+  background-color: var(--fo-brand);
+  border-color: var(--fo-brand);
+  color: #ffffff;
+}
+
+.pagination .page-link {
+  color: var(--fo-brand);
 }
