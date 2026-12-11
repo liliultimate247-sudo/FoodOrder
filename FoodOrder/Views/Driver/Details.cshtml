@@ -1,0 +1,61 @@
+@model DriverOrderDetailsViewModel
+@{
+    var o = Model.Order;
+    ViewData["Title"] = "Đơn " + o.OrderCode;
+}
+<partial name="_DriverNav" />
+<div class="d-flex justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h4 fw-bold mb-0">Đơn #@o.OrderCode</h1>
+    <partial name="_StatusBadge" model="o.Status" />
+</div>
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 mb-3">
+            <div class="card-body driver-route">
+                <h2 class="h6 fw-bold text-muted mb-3">Lộ trình</h2>
+                <div class="mb-3"><span class="route-dot pick"></span><strong>Lấy hàng: @o.RestaurantName</strong><br /><span class="text-muted">@o.RestaurantAddress</span>
+                    @if (!string.IsNullOrEmpty(o.RestaurantPhone)) { <br /><a href="tel:@o.RestaurantPhone">@o.RestaurantPhone</a> }</div>
+                <div><span class="route-dot drop"></span><strong>Giao đến: @o.CustomerName</strong><br /><span class="text-muted">@o.DeliveryAddress</span>
+                    @if (!string.IsNullOrEmpty(o.CustomerPhone)) { <br /><a href="tel:@o.CustomerPhone">@o.CustomerPhone</a> }</div>
+                @if (!string.IsNullOrWhiteSpace(o.Note)) { <div class="small bg-warning-subtle rounded-3 px-2 py-1 mt-3">Ghi chú: @o.Note</div> }
+            </div>
+        </div>
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body">
+                <h2 class="h6 fw-bold text-muted mb-3">Món ăn</h2>
+                <ul class="list-group list-group-flush">
+                    @foreach (var i in Model.Items)
+                    {
+                        <li class="list-group-item px-0 d-flex justify-content-between">
+                            <span><strong>@i.Quantity x</strong> @i.Name @if (!string.IsNullOrWhiteSpace(i.Note)) { <br /><small class="text-muted">@i.Note</small> }</span>
+                            <span>@((i.UnitPrice * i.Quantity).ToString("N0")) đ</span>
+                        </li>
+                    }
+                </ul>
+                <dl class="row small mb-0 mt-2">
+                    <dt class="col-7 fw-normal text-muted">Tạm tính</dt><dd class="col-5 text-end mb-1">@Model.SubTotal.ToString("N0") đ</dd>
+                    <dt class="col-7 fw-normal text-muted">Phí giao hàng</dt><dd class="col-5 text-end mb-1">@Model.DeliveryFee.ToString("N0") đ</dd>
+                    @if (Model.DiscountAmount > 0) { <dt class="col-7 fw-normal text-muted">Giảm giá</dt><dd class="col-5 text-end mb-1">-@Model.DiscountAmount.ToString("N0") đ</dd> }
+                    <dt class="col-7">Tổng cộng</dt><dd class="col-5 text-end fw-bold text-brand mb-0">@o.TotalAmount.ToString("N0") đ</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 driver-sticky">
+            <div class="card-body">
+                <dl class="row small">
+                    <dt class="col-5 fw-normal text-muted">Thanh toán</dt><dd class="col-7">@OrderStatusDisplay.Payment(o.PaymentMethod)</dd>
+                    <dt class="col-5 fw-normal text-muted">Đặt lúc</dt><dd class="col-7">@o.CreatedAt.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</dd>
+                    @if (o.DriverAssignedAt.HasValue) { <dt class="col-5 fw-normal text-muted">Nhận giao lúc</dt><dd class="col-7">@o.DriverAssignedAt.Value.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</dd> }
+                    @if (o.DeliveredAt.HasValue) { <dt class="col-5 fw-normal text-muted">Giao xong lúc</dt><dd class="col-7">@o.DeliveredAt.Value.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</dd> }
+                </dl>
+                <div class="d-grid gap-2">
+                    <partial name="_ActionButtons" model="o" />
+                    <a asp-action="@(Model.IsMine ? "MyDeliveries" : "AvailableOrders")" class="btn btn-outline-secondary">Quay lại</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts { <script src="~/js/driver.js" asp-append-version="true"></script> }

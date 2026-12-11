@@ -1,0 +1,18 @@
+@startuml DriverOrderLifecycle
+title Driver - Accept & Delivery (atomic conditional UPDATE)
+actor "Driver A" as A
+actor "Driver B" as B
+participant DriverController as C
+database "SQL Server" as DB
+A -> C : POST AcceptOrder(id) + AntiForgery
+B -> C : POST AcceptOrder(id) + AntiForgery
+C -> DB : UPDATE Orders SET DriverId=A, DriverAssignedAt=now\nWHERE Id=id AND DriverId IS NULL AND Status IN (Accepted,Preparing)
+DB --> C : 1 row -> success
+C -> DB : same UPDATE for B
+DB --> C : 0 rows -> "đã có tài xế khác"
+note over C,DB : Restaurant moves Accepted -> Preparing
+A -> C : POST StartDelivery(id)
+C -> DB : UPDATE SET Status=Delivering WHERE Id=id AND DriverId=A AND Status=Preparing
+A -> C : POST CompleteDelivery(id)
+C -> DB : UPDATE SET Status=Delivered, DeliveredAt=now WHERE Id=id AND DriverId=A AND Status=Delivering
+@enduml

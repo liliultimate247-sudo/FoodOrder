@@ -1,0 +1,19 @@
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    string Active(string a) => a == action ? "active" : "";
+}
+<link rel="stylesheet" href="~/css/driver.css" asp-append-version="true" />
+<nav class="driver-nav nav nav-pills flex-nowrap overflow-auto gap-2 mb-3">
+    <a class="nav-link @Active("Index")" asp-action="Index">Tổng quan</a>
+    <a class="nav-link @Active("AvailableOrders")" asp-action="AvailableOrders">Đơn có thể nhận</a>
+    <a class="nav-link @Active("MyDeliveries")" asp-action="MyDeliveries">Đơn đang giao</a>
+    <a class="nav-link @Active("History")" asp-action="History">Lịch sử</a>
+</nav>
+@if (TempData["Success"] is string ok)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">@ok<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>
+}
+@if (TempData["Error"] is string err)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">@err<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>
+}
