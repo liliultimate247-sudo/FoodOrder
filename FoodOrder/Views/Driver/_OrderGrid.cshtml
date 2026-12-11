@@ -1,0 +1,7 @@
+@model IEnumerable<DriverOrderCardViewModel>
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+    @foreach (var o in Model)
+    {
+        <div class="col"><partial name="_OrderCard" model="o" /></div>
+    }
+</div>

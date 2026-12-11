@@ -1,0 +1,7 @@
+@model List<DriverOrderCardViewModel>
+@{ ViewData["Title"] = "Đơn đang phụ trách"; }
+<partial name="_DriverNav" />
+<h1 class="h4 fw-bold mb-3">Đơn đang phụ trách <span class="badge bg-secondary-subtle text-dark">@Model.Count</span></h1>
+@if (Model.Any()) { <partial name="_OrderGrid" model="Model" /> }
+else { <div class="empty-box">Bạn chưa nhận đơn nào. <a asp-action="AvailableOrders" class="text-brand">Tìm đơn để nhận</a></div> }
+@section Scripts { <script src="~/js/driver.js" asp-append-version="true"></script> }

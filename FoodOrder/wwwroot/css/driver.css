@@ -1,0 +1,17 @@
+.driver-nav .nav-link { white-space: nowrap; color: #374151; background: #fff; border: 1px solid #e5e7eb; border-radius: 999px; padding: .45rem 1rem; }
+.driver-nav .nav-link.active { background: var(--fo-brand); border-color: var(--fo-brand); color: #fff; }
+.stat-tile { border-radius: 1rem; padding: .9rem .5rem; text-align: center; height: 100%; }
+.stat-num { font-size: 1.75rem; font-weight: 700; line-height: 1.1; }
+.stat-label { font-size: .8rem; color: #4b5563; }
+.driver-card { border-left: 4px solid #adb5bd !important; }
+.driver-card.status-accepted { border-left-color: #0dcaf0 !important; }
+.driver-card.status-preparing { border-left-color: #ffc107 !important; }
+.driver-card.status-delivering { border-left-color: #0d6efd !important; }
+.driver-card.status-delivered { border-left-color: #198754 !important; }
+.route-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .4rem; }
+.route-dot.pick { background: var(--fo-brand); }
+.route-dot.drop { background: #198754; }
+.empty-box { background: #fff; border-radius: 1rem; padding: 2rem 1rem; text-align: center; color: #6c757d; box-shadow: 0 .125rem .25rem rgba(0,0,0,.075); }
+.driver-action .btn { min-height: 48px; }
+.history-row:hover { box-shadow: 0 .5rem 1rem rgba(0,0,0,.08) !important; }
+@media (min-width: 992px) { .driver-sticky { position: sticky; top: 90px; } }

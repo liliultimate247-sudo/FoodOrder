@@ -1,0 +1,32 @@
+@model DriverOrderCardViewModel
+<div class="card border-0 shadow-sm rounded-4 h-100 driver-card status-@Model.Status.ToString().ToLower()">
+    <div class="card-body p-3 d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+                <div class="fw-bold">#@Model.OrderCode</div>
+                <div class="small text-muted">Đặt lúc @Model.CreatedAt.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</div>
+            </div>
+            <partial name="_StatusBadge" model="Model.Status" />
+        </div>
+        <div class="driver-route small mb-2">
+            <div class="mb-1"><span class="route-dot pick"></span><strong>@Model.RestaurantName</strong><br /><span class="text-muted">@Model.RestaurantAddress</span></div>
+            <div><span class="route-dot drop"></span><strong>@Model.CustomerName</strong>@if (!string.IsNullOrEmpty(Model.CustomerPhone)) { <a class="ms-1" href="tel:@Model.CustomerPhone">@Model.CustomerPhone</a> }<br /><span class="text-muted">@Model.DeliveryAddress</span></div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Model.Note))
+        {
+            <div class="small bg-warning-subtle rounded-3 px-2 py-1 mb-2">Ghi chú: @Model.Note</div>
+        }
+        <div class="d-flex justify-content-between align-items-center small mb-3 mt-auto">
+            <span class="text-muted">@OrderStatusDisplay.Payment(Model.PaymentMethod)</span>
+            <span class="fs-6 fw-bold text-brand">@Model.TotalAmount.ToString("N0") đ</span>
+        </div>
+        @if (Model.DriverAssignedAt.HasValue)
+        {
+            <div class="small text-muted mb-2">Nhận lúc @Model.DriverAssignedAt.Value.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</div>
+        }
+        <div class="d-grid gap-2">
+            <partial name="_ActionButtons" model="Model" />
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Xem chi tiết</a>
+        </div>
+    </div>
+</div>

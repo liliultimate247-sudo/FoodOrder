@@ -27,6 +27,8 @@ public class Order
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
+    public DateTime? DriverAssignedAt { get; set; }
+    public DateTime? DeliveredAt { get; set; }
 
     // Navigation properties
     public ApplicationUser Customer { get; set; } = null!;

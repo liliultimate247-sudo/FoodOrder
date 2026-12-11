@@ -1,0 +1,24 @@
+@model DriverOrderCardViewModel
+@using FoodOrder.Models.Enums
+@if (Model.DriverId == null)
+{
+    <form asp-action="AcceptOrder" asp-route-id="@Model.Id" method="post" class="driver-action" data-confirm="Nhận giao đơn @Model.OrderCode?">
+        <button type="submit" class="btn btn-brand btn-lg w-100">Nhận giao đơn</button>
+    </form>
+}
+else if (Model.Status == OrderStatus.Preparing)
+{
+    <form asp-action="StartDelivery" asp-route-id="@Model.Id" method="post" class="driver-action" data-confirm="Bắt đầu giao đơn @Model.OrderCode?">
+        <button type="submit" class="btn btn-primary btn-lg w-100">Bắt đầu giao hàng</button>
+    </form>
+}
+else if (Model.Status == OrderStatus.Delivering)
+{
+    <form asp-action="CompleteDelivery" asp-route-id="@Model.Id" method="post" class="driver-action" data-confirm="Xác nhận đã giao đơn @Model.OrderCode?">
+        <button type="submit" class="btn btn-success btn-lg w-100">Xác nhận đã giao</button>
+    </form>
+}
+else if (Model.Status == OrderStatus.Accepted)
+{
+    <div class="text-muted small text-center py-2">Chờ nhà hàng chuẩn bị món</div>
+}
