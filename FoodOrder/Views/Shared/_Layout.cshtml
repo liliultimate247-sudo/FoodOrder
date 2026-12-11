@@ -54,7 +54,7 @@
                             if (User.IsInRole("RestaurantOwner"))
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link" href="#" title="Chờ tích hợp route RestaurantOwner">Quản lý nhà hàng</a>
+                                    <a class="nav-link text-nowrap" asp-area="" asp-controller="Owner" asp-action="Index">Quản lý nhà hàng</a>
                                 </li>
                             }
 
@@ -79,14 +79,18 @@
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="userMenuDropdown">
                                     <li><a class="dropdown-item" href="#" title="Chờ tích hợp route Profile">Hồ sơ cá nhân</a></li>
                                     <li><hr class="dropdown-divider" /></li>
-                                    <li><a class="dropdown-item text-danger" href="#" title="Chờ tích hợp route Logout">Đăng xuất</a></li>
+                                    <li>
+                                        <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
+                                            <button type="submit" class="dropdown-item text-danger">Đăng xuất</button>
+                                        </form>
+                                    </li>
                                 </ul>
                             </li>
                         }
                         else
                         {
                             <li class="nav-item">
-                                <a class="nav-link" href="#" title="Chờ tích hợp route Login">Đăng nhập</a>
+                                <a class="nav-link text-nowrap" asp-area="" asp-controller="Account" asp-action="Login">Đăng nhập</a>
                             </li>
                             <li class="nav-item">
                                 <a class="btn btn-brand btn-sm ms-lg-1 mt-2 mt-lg-0 px-3" href="#" title="Chờ tích hợp route Register">Đăng ký</a>

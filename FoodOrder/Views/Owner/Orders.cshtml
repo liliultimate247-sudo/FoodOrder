@@ -1,0 +1,46 @@
+@model OwnerOrderListViewModel
+@{
+    ViewData["Title"] = "Đơn hàng của quán";
+    ViewData["OwnerTab"] = "orders";
+    ViewData["ReturnUrl"] = Url.Action("Orders", "Owner", new { tab = Model.Tab });
+}
+
+<partial name="_OwnerNav" />
+
+<h1 class="h4 fw-bold mb-3">
+    Đơn hàng đến
+    <span class="badge bg-secondary-subtle text-dark align-middle">@(Model.NewCount + Model.ProcessingCount)</span>
+</h1>
+
+<div class="d-flex gap-2 mb-3">
+    <a asp-action="Orders" asp-route-tab="new"
+       class="btn btn-sm rounded-pill px-3 @(Model.Tab == "new" ? "btn-brand" : "btn-outline-brand")">Chờ nhận (@Model.NewCount)</a>
+    <a asp-action="Orders" asp-route-tab="processing"
+       class="btn btn-sm rounded-pill px-3 @(Model.Tab == "processing" ? "btn-brand" : "btn-outline-brand")">Đang xử lý (@Model.ProcessingCount)</a>
+</div>
+
+@if (Model.Orders.Any())
+{
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+        @foreach (var order in Model.Orders)
+        {
+            <div class="col"><partial name="_OrderCard" model="order" /></div>
+        }
+    </div>
+}
+else
+{
+    <div class="empty-state">
+        @if (Model.Tab == "new")
+        {
+            <p class="mb-1">Chưa có đơn mới nào.</p>
+            <p class="small mb-2">Đơn khách đặt sẽ xuất hiện ở đây. Tải lại trang để kiểm tra đơn mới.</p>
+            <a asp-action="Orders" asp-route-tab="new" class="btn btn-outline-brand btn-sm">Tải lại</a>
+        }
+        else
+        {
+            <p class="mb-1">Không có đơn nào đang xử lý.</p>
+            <a asp-action="History" class="small text-brand">Xem lịch sử đơn</a>
+        }
+    </div>
+}

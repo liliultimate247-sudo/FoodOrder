@@ -1,0 +1,26 @@
+@* Thanh tab của module Chủ quán. View đặt ViewData["OwnerTab"] = "index|orders|history|menu|categories|profile" *@
+@{
+    var current = ViewData["OwnerTab"] as string;
+    var tabs = new (string Key, string Action, string Label)[]
+    {
+        ("index", "Index", "Tổng quan"),
+        ("orders", "Orders", "Đơn hàng"),
+        ("history", "History", "Lịch sử"),
+        ("menu", "Menu", "Thực đơn"),
+        ("categories", "Categories", "Danh mục"),
+        ("profile", "Profile", "Hồ sơ quán")
+    };
+}
+<link rel="stylesheet" href="~/css/owner.css" asp-append-version="true" />
+<script src="~/js/owner.js" asp-append-version="true" defer></script>
+
+<nav class="nav nav-pills flex-nowrap overflow-auto gap-2 mb-3 owner-nav" aria-label="Quản lý nhà hàng">
+    @foreach (var tab in tabs)
+    {
+        var active = tab.Key == current;
+        <a class="nav-link @(active ? "active" : null)" asp-controller="Owner" asp-action="@tab.Action"
+           aria-current="@(active ? "page" : null)">@tab.Label</a>
+    }
+</nav>
+
+<partial name="_StatusMessage" />

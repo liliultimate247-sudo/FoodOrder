@@ -1,0 +1,96 @@
+@model OwnerMenuItemFormViewModel
+@{
+    var isEdit = Model.Input.Id.HasValue;
+    ViewData["Title"] = isEdit ? "Sửa món" : "Thêm món";
+    ViewData["OwnerTab"] = "menu";
+    var previewSrc = Model.Input.CurrentImageUrl ?? Model.Input.ImageUrl;
+}
+
+<partial name="_OwnerNav" />
+
+<h1 class="h4 fw-bold mb-3">@(isEdit ? $"Sửa món: {Model.Input.Name}" : "Thêm món mới")</h1>
+
+<form asp-action="@(isEdit ? "EditItem" : "CreateItem")" asp-route-id="@Model.Input.Id" method="post" enctype="multipart/form-data" data-owner-form>
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-3">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Input.Name" class="form-label small text-muted"></label>
+                        <input asp-for="Input.Name" class="form-control" placeholder="Vd: Cơm gà xối mỡ" />
+                        <span asp-validation-for="Input.Name" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label asp-for="Input.CategoryId" class="form-label small text-muted"></label>
+                            <select asp-for="Input.CategoryId" class="form-select"
+                                    asp-items="@(new SelectList(Model.Categories, "Id", "Name"))">
+                                <option value="">-- Chọn danh mục --</option>
+                            </select>
+                            <span asp-validation-for="Input.CategoryId" class="text-danger small"></span>
+                            <a asp-action="Categories" class="small text-brand text-decoration-none">+ Quản lý danh mục</a>
+                        </div>
+                        <div class="col-sm-6">
+                            <label asp-for="Input.Price" class="form-label small text-muted"></label>
+                            <div class="input-group">
+                                <input asp-for="Input.Price" type="number" min="1000" step="1000" class="form-control" placeholder="35000" />
+                                <span class="input-group-text">đ</span>
+                            </div>
+                            <span asp-validation-for="Input.Price" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Input.Description" class="form-label small text-muted"></label>
+                        <textarea asp-for="Input.Description" rows="3" class="form-control" placeholder="Thành phần, khẩu vị, khẩu phần..."></textarea>
+                        <span asp-validation-for="Input.Description" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check form-switch form-switch-lg ps-0 d-flex align-items-center gap-2">
+                        <input asp-for="Input.IsAvailable" class="form-check-input m-0" role="switch" />
+                        <label asp-for="Input.IsAvailable" class="form-check-label">Còn món (khách đặt được)</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="owner-sticky d-flex flex-column gap-3">
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-body p-3">
+                        <h2 class="h6 fw-bold mb-3">Ảnh món</h2>
+                        <img id="itemPreview" src="@previewSrc" alt="Ảnh xem trước" class="image-preview mb-3 @(string.IsNullOrEmpty(previewSrc) ? "d-none" : null)" />
+
+                        <div class="mb-3">
+                            <label asp-for="Input.ImageFile" class="form-label small text-muted"></label>
+                            <input asp-for="Input.ImageFile" type="file" accept="image/*" class="form-control" data-preview="itemPreview" />
+                            <div class="form-text">JPG, PNG, WEBP, GIF – tối đa 2 MB.</div>
+                            <span asp-validation-for="Input.ImageFile" class="text-danger small"></span>
+                        </div>
+                        <div>
+                            <label asp-for="Input.ImageUrl" class="form-label small text-muted"></label>
+                            <input asp-for="Input.ImageUrl" type="url" class="form-control" placeholder="https://..." data-preview="itemPreview" />
+                            <span asp-validation-for="Input.ImageUrl" class="text-danger small"></span>
+                            @if (isEdit)
+                            {
+                                <div class="form-text">Để trống cả hai ô để giữ ảnh hiện tại.</div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-brand btn-lg w-100 btn-touch fw-semibold">@(isEdit ? "Lưu thay đổi" : "Thêm món")</button>
+                    <a asp-action="Menu" class="btn btn-outline-secondary btn-touch d-flex align-items-center justify-content-center">Hủy</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

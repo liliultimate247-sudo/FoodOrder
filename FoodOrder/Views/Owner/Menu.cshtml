@@ -1,0 +1,127 @@
+@model OwnerMenuViewModel
+@{
+    ViewData["Title"] = "Thực đơn";
+    ViewData["OwnerTab"] = "menu";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<partial name="_OwnerNav" />
+
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0">
+        Thực đơn
+        <span class="badge bg-secondary-subtle text-dark align-middle">@Model.TotalItems</span>
+    </h1>
+    <a asp-action="CreateItem" asp-route-categoryId="@Model.CategoryId" class="btn btn-brand btn-touch d-flex align-items-center">+ Thêm món</a>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 mb-3">
+    <div class="card-body p-3">
+        <form asp-action="Menu" method="get" class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="keyword" class="form-label small text-muted mb-1">Tên món</label>
+                <input id="keyword" name="keyword" value="@Model.Keyword" class="form-control" placeholder="Tìm món..." />
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="categoryId" class="form-label small text-muted mb-1">Danh mục</label>
+                <select id="categoryId" name="categoryId" class="form-select">
+                    <option value="">Tất cả</option>
+                    @foreach (var c in Model.Categories)
+                    {
+                        <option value="@c.Id" selected="@(Model.CategoryId == c.Id)">@c.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="available" class="form-label small text-muted mb-1">Tình trạng</label>
+                <select id="available" name="available" class="form-select">
+                    <option value="">Tất cả</option>
+                    <option value="true" selected="@(Model.Available == true)">Còn món</option>
+                    <option value="false" selected="@(Model.Available == false)">Hết món</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-brand flex-fill">Lọc</button>
+                <a asp-action="Menu" class="btn btn-outline-secondary flex-fill">Xóa</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (!Model.Categories.Any())
+{
+    <div class="empty-state">
+        <p class="mb-1">Bạn chưa có danh mục nào.</p>
+        <p class="small mb-2">Tạo danh mục (vd: Cơm, Bún, Đồ uống) trước rồi thêm món vào.</p>
+        <a asp-action="Categories" class="btn btn-brand btn-sm">Tạo danh mục</a>
+    </div>
+}
+else if (!Model.Items.Any())
+{
+    <div class="empty-state">
+        @if (Model.TotalItems == 0)
+        {
+            <p class="mb-1">Thực đơn đang trống.</p>
+            <a asp-action="CreateItem" class="btn btn-brand btn-sm">Thêm món đầu tiên</a>
+        }
+        else
+        {
+            <p class="mb-1">Không có món nào khớp bộ lọc.</p>
+            <a asp-action="Menu" class="small text-brand">Xem tất cả món</a>
+        }
+    </div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+        @foreach (var item in Model.Items)
+        {
+            <div class="col">
+                <article class="card border-0 shadow-sm rounded-4 h-100 menu-item-card @(item.IsAvailable ? null : "is-soldout")">
+                    <div class="card-body p-3 d-flex flex-column gap-3">
+                        <div class="d-flex gap-3">
+                            @if (!string.IsNullOrEmpty(item.ImageUrl))
+                            {
+                                <img src="@item.ImageUrl" alt="@item.Name" class="menu-thumb" loading="lazy" />
+                            }
+                            else
+                            {
+                                <div class="menu-thumb menu-thumb-placeholder" aria-hidden="true">🍽</div>
+                            }
+                            <div class="min-w-0 flex-grow-1">
+                                <div class="d-flex justify-content-between gap-2">
+                                    <h2 class="h6 fw-bold mb-1 text-truncate" title="@item.Name">@item.Name</h2>
+                                </div>
+                                <div class="small text-muted mb-1">@item.Category.Name</div>
+                                <div class="fw-bold text-brand">@item.Price.ToString("N0") đ</div>
+                                @if (!string.IsNullOrWhiteSpace(item.Description))
+                                {
+                                    <div class="small text-muted text-truncate" title="@item.Description">@item.Description</div>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mt-auto">
+                            <form asp-action="ToggleItem" asp-route-id="@item.Id" method="post" class="form-check form-switch form-switch-lg mb-0 ps-0 d-flex align-items-center gap-2">
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <input class="form-check-input m-0" type="checkbox" role="switch" id="avail-@item.Id"
+                                       checked="@item.IsAvailable" data-auto-submit aria-label="Bật/tắt còn món @item.Name" />
+                                <label class="form-check-label small @(item.IsAvailable ? "text-success" : "text-danger") fw-semibold" for="avail-@item.Id">
+                                    @(item.IsAvailable ? "Còn món" : "Hết món")
+                                </label>
+                                <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Đổi</button></noscript>
+                            </form>
+                            <div class="d-flex gap-2">
+                                <a asp-action="EditItem" asp-route-id="@item.Id" class="btn btn-outline-secondary btn-sm px-3">Sửa</a>
+                                <form asp-action="DeleteItem" asp-route-id="@item.Id" method="post" data-owner-form
+                                      data-confirm="Xóa món &quot;@item.Name&quot;? Không thể hoàn tác.">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        }
+    </div>
+}

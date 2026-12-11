@@ -1,0 +1,14 @@
+@model OrderStatus
+@{
+    var css = Model switch
+    {
+        OrderStatus.Placed => "bg-secondary",
+        OrderStatus.Accepted => "bg-info text-dark",
+        OrderStatus.Preparing => "bg-warning text-dark",
+        OrderStatus.Delivering => "bg-primary",
+        OrderStatus.Delivered => "bg-success",
+        OrderStatus.Cancelled => "bg-danger",
+        _ => "bg-secondary"
+    };
+}
+<span class="badge rounded-pill @css">@Model.GetDisplayName()</span>

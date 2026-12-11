@@ -1,0 +1,85 @@
+@model OwnerCategoryViewModel
+@{
+    ViewData["Title"] = "Danh mục món";
+    ViewData["OwnerTab"] = "categories";
+}
+
+<partial name="_OwnerNav" />
+
+<h1 class="h4 fw-bold mb-3">
+    Danh mục món
+    <span class="badge bg-secondary-subtle text-dark align-middle">@Model.Categories.Count</span>
+</h1>
+
+<div class="row g-3">
+    <div class="col-lg-5 order-lg-2">
+        <div class="card border-0 shadow-sm rounded-4 owner-sticky">
+            <div class="card-body p-3">
+                <h2 class="h6 fw-bold mb-3">Thêm danh mục</h2>
+                <form asp-action="CreateCategory" method="post" data-owner-form>
+                    <div class="mb-3">
+                        <label asp-for="NewCategory.Name" class="form-label small text-muted"></label>
+                        <input asp-for="NewCategory.Name" class="form-control" placeholder="Vd: Cơm, Bún – Phở, Đồ uống" />
+                        <span asp-validation-for="NewCategory.Name" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewCategory.DisplayOrder" class="form-label small text-muted"></label>
+                        <input asp-for="NewCategory.DisplayOrder" type="number" min="0" max="999" class="form-control" />
+                        <div class="form-text">Số nhỏ hiển thị trước trên thực đơn.</div>
+                        <span asp-validation-for="NewCategory.DisplayOrder" class="text-danger small"></span>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-brand btn-touch fw-semibold">Thêm danh mục</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7 order-lg-1">
+        @if (!Model.Categories.Any())
+        {
+            <div class="empty-state">
+                <p class="mb-1">Chưa có danh mục nào.</p>
+                <p class="small mb-0">Thêm danh mục đầu tiên ở khung bên cạnh để bắt đầu xây thực đơn.</p>
+            </div>
+        }
+        else
+        {
+            <div class="vstack gap-2">
+                @foreach (var c in Model.Categories)
+                {
+                    var soldOut = c.MenuItems.Count(m => !m.IsAvailable);
+                    <div class="card border-0 shadow-sm rounded-4">
+                        <div class="card-body p-3 d-flex flex-wrap align-items-center gap-2">
+                            <span class="badge bg-secondary-subtle text-dark" title="Thứ tự hiển thị">#@c.DisplayOrder</span>
+                            <div class="flex-grow-1 min-w-0">
+                                <a asp-action="Menu" asp-route-categoryId="@c.Id" class="fw-bold text-dark text-decoration-none">@c.Name</a>
+                                <div class="small text-muted">
+                                    @c.MenuItems.Count món
+                                    @if (soldOut > 0)
+                                    {
+                                        <span class="text-danger">· @soldOut hết món</span>
+                                    }
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <a asp-action="CreateItem" asp-route-categoryId="@c.Id" class="btn btn-sm btn-outline-brand">+ Món</a>
+                                <a asp-action="EditCategory" asp-route-id="@c.Id" class="btn btn-sm btn-outline-secondary">Sửa</a>
+                                <form asp-action="DeleteCategory" asp-route-id="@c.Id" method="post" data-owner-form
+                                      data-confirm="Xóa danh mục &quot;@c.Name&quot;?">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" disabled="@(c.MenuItems.Any())"
+                                            title="@(c.MenuItems.Any() ? "Danh mục còn món, không thể xóa" : "Xóa danh mục")">Xóa</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

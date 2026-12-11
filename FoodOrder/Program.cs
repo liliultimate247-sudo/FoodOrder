@@ -24,6 +24,14 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 .AddDefaultTokenProviders();
 
 // Add services to the container.
+// Đường dẫn trang đăng nhập / từ chối truy cập (AccountController)
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Account/Login";
+    options.LogoutPath = "/Account/Logout";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+});
+
 builder.Services.AddControllersWithViews();
 
 // Session: lưu giỏ hàng của khách (bộ nhớ trong của server)
@@ -46,6 +54,9 @@ if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
     scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+
+    // TẠM THỜI: tạo quyền + tài khoản mẫu để đăng nhập thử (xem Data/DevDataSeeder.cs)
+    await DevDataSeeder.SeedAsync(scope.ServiceProvider);
 }
 
 // Configure the HTTP request pipeline.
@@ -57,6 +68,11 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// MapStaticAssets chỉ phục vụ file có lúc build; ảnh người dùng tải lên lúc chạy
+// (wwwroot/uploads) cần UseStaticFiles để truy cập được.
+app.UseStaticFiles();
+
 app.UseRouting();
 
 app.UseSession();

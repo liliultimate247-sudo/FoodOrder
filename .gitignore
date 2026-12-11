@@ -399,3 +399,6 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# Ảnh người dùng tải lên lúc chạy
+FoodOrder/wwwroot/uploads/

@@ -1,0 +1,43 @@
+@model Order
+@* Nút thao tác theo trạng thái đơn. ViewData["ReturnUrl"]: quay lại trang hiện tại sau khi POST.
+   ViewData["ShowDetails"] = false để ẩn nút "Xem chi tiết" (dùng trong trang chi tiết). *@
+@{
+    var returnUrl = ViewData["ReturnUrl"] as string;
+    var showDetails = ViewData["ShowDetails"] as bool? ?? true;
+}
+<div class="d-grid gap-2">
+    @switch (Model.Status)
+    {
+        case OrderStatus.Placed:
+            <form asp-controller="Owner" asp-action="Accept" asp-route-id="@Model.Id" method="post" class="d-grid"
+                  data-owner-form data-confirm="Nhận đơn @Model.OrderCode?">
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <button type="submit" class="btn btn-brand btn-lg w-100 btn-touch fw-semibold">Nhận đơn</button>
+            </form>
+            <form asp-controller="Owner" asp-action="Reject" asp-route-id="@Model.Id" method="post" class="d-grid"
+                  data-owner-form data-confirm="Từ chối đơn @Model.OrderCode? Khách sẽ nhận được thông báo đơn bị hủy.">
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <button type="submit" class="btn btn-outline-danger btn-touch">Từ chối</button>
+            </form>
+            break;
+        case OrderStatus.Accepted:
+            <form asp-controller="Owner" asp-action="Prepare" asp-route-id="@Model.Id" method="post" class="d-grid"
+                  data-owner-form data-confirm="Bắt đầu chuẩn bị đơn @Model.OrderCode?">
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <button type="submit" class="btn btn-brand btn-lg w-100 btn-touch fw-semibold">Bắt đầu chuẩn bị</button>
+            </form>
+            <form asp-controller="Owner" asp-action="Reject" asp-route-id="@Model.Id" method="post" class="d-grid"
+                  data-owner-form data-confirm="Hủy đơn @Model.OrderCode đã nhận? Khách sẽ nhận được thông báo đơn bị hủy.">
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <button type="submit" class="btn btn-outline-danger btn-touch">Hủy đơn</button>
+            </form>
+            break;
+        case OrderStatus.Preparing:
+            <div class="alert alert-warning small mb-0 py-2 text-center">Đang chuẩn bị món – chờ tài xế đến lấy.</div>
+            break;
+    }
+    @if (showDetails)
+    {
+        <a asp-controller="Owner" asp-action="OrderDetails" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-touch d-flex align-items-center justify-content-center">Xem chi tiết</a>
+    }
+</div>

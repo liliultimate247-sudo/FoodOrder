@@ -1,8 +1,18 @@
-@* Thông báo sau Post/Redirect/Get: TempData chỉ tồn tại đến request kế tiếp *@
-@if (TempData["Message"] is string message)
+@* Thông báo sau Post/Redirect/Get: TempData chỉ tồn tại đến request kế tiếp.
+   Chỉ hiển thị 1 lần mỗi request: view (vd: thanh tab module) có thể tự đặt
+   partial này ngay dưới thanh tab, khi đó _Layout sẽ bỏ qua. *@
+@{
+    if (Context.Items.ContainsKey("StatusMessageRendered"))
+    {
+        return;
+    }
+    Context.Items["StatusMessageRendered"] = true;
+    var successMessage = TempData["Message"] as string ?? TempData["Success"] as string;
+}
+@if (successMessage is not null)
 {
     <div class="alert alert-success alert-dismissible fade show" role="alert">
-        @message
+        @successMessage
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
     </div>
 }

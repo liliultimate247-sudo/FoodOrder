@@ -1,0 +1,231 @@
+/* ===== Module Chủ quán (Owner) – đồng bộ hệ thống giao diện module Driver ===== */
+
+/* Thanh tab module: viên thuốc trắng, cuộn ngang trên điện thoại */
+.owner-nav {
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.owner-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.owner-nav .nav-link {
+  white-space: nowrap;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+  color: #374151;
+  font-weight: 500;
+}
+
+.owner-nav .nav-link:hover {
+  color: var(--fo-brand);
+  border-color: var(--fo-brand);
+}
+
+.owner-nav .nav-link.active {
+  background-color: var(--fo-brand);
+  border-color: var(--fo-brand);
+  color: #ffffff;
+}
+
+.owner-nav .nav-count {
+  display: inline-block;
+  min-width: 1.35rem;
+  margin-left: 0.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background-color: var(--fo-brand-soft);
+  color: var(--fo-brand);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.owner-nav .nav-link.active .nav-count {
+  background-color: #ffffff;
+}
+
+/* Ô thống kê */
+.stat-tile {
+  border-radius: 1rem;
+  text-align: center;
+  padding: 0.85rem 0.5rem;
+  height: 100%;
+}
+
+.stat-tile .stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.stat-tile .stat-label {
+  font-size: 0.8rem;
+  color: #4b5563;
+}
+
+/* Card bấm được */
+.owner-card-link {
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow 0.2s ease;
+}
+
+.owner-card-link:hover,
+.card-hover:hover {
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.08) !important;
+  color: inherit;
+}
+
+/* Card đơn hàng: viền trái 4px theo trạng thái */
+.order-status-card {
+  border-left: 4px solid #6c757d !important;
+}
+
+.order-status-card.status-placed { border-left-color: #6c757d !important; }
+.order-status-card.status-accepted { border-left-color: #0dcaf0 !important; }
+.order-status-card.status-preparing { border-left-color: #ffc107 !important; }
+.order-status-card.status-delivering { border-left-color: #0d6efd !important; }
+.order-status-card.status-delivered { border-left-color: #198754 !important; }
+.order-status-card.status-cancelled { border-left-color: #dc3545 !important; }
+
+/* Lộ trình: chấm cam = điểm lấy, chấm xanh = điểm giao */
+.route-list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.route-list li {
+  position: relative;
+  padding-left: 1.25rem;
+}
+
+.route-list li + li {
+  margin-top: 0.5rem;
+}
+
+.route-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.45rem;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.route-list li.route-pickup::before {
+  background-color: var(--fo-brand);
+}
+
+.route-list li.route-dropoff::before {
+  background-color: #198754;
+}
+
+.route-list li.route-pickup::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1.1rem;
+  bottom: -0.55rem;
+  border-left: 2px dashed #e5e7eb;
+}
+
+.btn-touch {
+  min-height: 48px;
+}
+
+/* Trang chi tiết: cột phải dính khi cuộn trên desktop */
+@media (min-width: 992px) {
+  .owner-sticky {
+    position: sticky;
+    top: 90px;
+  }
+}
+
+/* Trạng thái rỗng */
+.empty-state {
+  background-color: #ffffff;
+  border-radius: 1rem;
+  padding: 2rem 1rem;
+  text-align: center;
+  color: #6c757d;
+  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+}
+
+/* Thực đơn */
+.menu-thumb {
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 0.75rem;
+  flex-shrink: 0;
+  background-color: #f3f4f6;
+}
+
+.menu-thumb-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9ca3af;
+  font-size: 1.75rem;
+}
+
+.menu-item-card.is-soldout .menu-thumb {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.form-switch .form-check-input {
+  cursor: pointer;
+}
+
+.form-switch-lg .form-check-input {
+  width: 2.75rem;
+  height: 1.5rem;
+}
+
+/* Ảnh xem trước trong form */
+.image-preview {
+  width: 100%;
+  max-width: 240px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 0.75rem;
+  background-color: #f3f4f6;
+}
+
+.restaurant-avatar {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 1rem;
+  background-color: var(--fo-brand-soft);
+  flex-shrink: 0;
+}
+
+.restaurant-avatar-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fo-brand);
+  font-weight: 700;
+  font-size: 1.5rem;
+}
+
+/* Danh sách lịch sử dạng hàng */
+.history-row .history-col-label {
+  font-size: 0.75rem;
+  color: #6c757d;
+}
+
+@media (min-width: 768px) {
+  .history-row .history-col-label {
+    display: none;
+  }
+}
