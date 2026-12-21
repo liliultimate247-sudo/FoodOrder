@@ -1,4 +1,5 @@
 @model DriverOrderDetailsViewModel
+@using FoodOrder.Models.Enums
 @{
     var o = Model.Order;
     ViewData["Title"] = "Đơn " + o.OrderCode;
@@ -22,21 +23,31 @@
         </div>
         <div class="card border-0 shadow-sm rounded-4">
             <div class="card-body">
-                <h2 class="h6 fw-bold text-muted mb-3">Món ăn</h2>
+                <h2 class="h6 fw-bold text-muted mb-3">Món ăn (@Model.Items.Sum(i => i.Quantity) phần)</h2>
                 <ul class="list-group list-group-flush">
                     @foreach (var i in Model.Items)
                     {
-                        <li class="list-group-item px-0 d-flex justify-content-between">
-                            <span><strong>@i.Quantity x</strong> @i.Name @if (!string.IsNullOrWhiteSpace(i.Note)) { <br /><small class="text-muted">@i.Note</small> }</span>
-                            <span>@((i.UnitPrice * i.Quantity).ToString("N0")) đ</span>
+                        <li class="list-group-item px-0 d-flex justify-content-between gap-2">
+                            <div>
+                                <strong>@i.Quantity ×</strong> @i.Name
+                                @if (i.Options.Any())
+                                {
+                                    <div class="small text-muted">Tùy chọn: @string.Join(", ", i.Options)</div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(i.Note))
+                                {
+                                    <div class="small text-muted fst-italic">Ghi chú: @i.Note</div>
+                                }
+                            </div>
+                            <span class="text-nowrap">@((i.UnitPrice * i.Quantity).ToString("N0")) đ</span>
                         </li>
                     }
                 </ul>
                 <dl class="row small mb-0 mt-2">
                     <dt class="col-7 fw-normal text-muted">Tạm tính</dt><dd class="col-5 text-end mb-1">@Model.SubTotal.ToString("N0") đ</dd>
-                    <dt class="col-7 fw-normal text-muted">Phí giao hàng</dt><dd class="col-5 text-end mb-1">@Model.DeliveryFee.ToString("N0") đ</dd>
+                    <dt class="col-7 fw-normal text-muted">Phí giao hàng (Thu nhập)</dt><dd class="col-5 text-end mb-1 fw-semibold text-success">+@Model.DeliveryFee.ToString("N0") đ</dd>
                     @if (Model.DiscountAmount > 0) { <dt class="col-7 fw-normal text-muted">Giảm giá</dt><dd class="col-5 text-end mb-1">-@Model.DiscountAmount.ToString("N0") đ</dd> }
-                    <dt class="col-7">Tổng cộng</dt><dd class="col-5 text-end fw-bold text-brand mb-0">@o.TotalAmount.ToString("N0") đ</dd>
+                    <dt class="col-7">Tổng đơn hàng</dt><dd class="col-5 text-end fw-bold text-brand mb-0">@o.TotalAmount.ToString("N0") đ</dd>
                 </dl>
             </div>
         </div>
@@ -44,18 +55,72 @@
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm rounded-4 driver-sticky">
             <div class="card-body">
+                <div class="bg-light rounded-3 p-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted">Thu nhập đơn này</span>
+                        <span class="fw-bold text-success fs-5">+@Model.DeliveryFee.ToString("N0") đ</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="small text-muted">Tiền cần thu hộ khách</span>
+                        @if (o.CodAmountToCollect > 0)
+                        {
+                            <span class="fw-bold text-brand fs-5">@o.CodAmountToCollect.ToString("N0") đ</span>
+                        }
+                        else
+                        {
+                            <span class="fw-bold text-success">0 đ</span>
+                        }
+                    </div>
+                </div>
+
                 <dl class="row small">
                     <dt class="col-5 fw-normal text-muted">Thanh toán</dt><dd class="col-7">@OrderStatusDisplay.Payment(o.PaymentMethod)</dd>
+                    <dt class="col-5 fw-normal text-muted">Trạng thái TT</dt>
+                    <dd class="col-7">
+                        <span class="badge @OrderStatusDisplay.PaymentStatusCss(o.PaymentStatus)">
+                            @OrderStatusDisplay.PaymentStatusLabel(o.PaymentStatus)
+                        </span>
+                    </dd>
                     <dt class="col-5 fw-normal text-muted">Đặt lúc</dt><dd class="col-7">@o.CreatedAt.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</dd>
                     @if (o.DriverAssignedAt.HasValue) { <dt class="col-5 fw-normal text-muted">Nhận giao lúc</dt><dd class="col-7">@o.DriverAssignedAt.Value.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</dd> }
                     @if (o.DeliveredAt.HasValue) { <dt class="col-5 fw-normal text-muted">Giao xong lúc</dt><dd class="col-7">@o.DeliveredAt.Value.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</dd> }
                 </dl>
                 <div class="d-grid gap-2">
                     <partial name="_ActionButtons" model="o" />
+
+                    @if (Model.IsMine && o.Status == OrderStatus.Delivering)
+                    {
+                        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="collapse" data-bs-target="#failDeliveryBox">
+                            Báo giao hàng thất bại
+                        </button>
+                        <div class="collapse mt-2" id="failDeliveryBox">
+                            <form asp-action="FailDelivery" asp-route-id="@o.Id" method="post" class="border border-danger-subtle rounded-3 p-3 bg-danger-subtle bg-opacity-10 driver-action" data-confirm="Xác nhận báo giao thất bại và hủy đơn @o.OrderCode?">
+                                <label for="failReasonInput" class="form-label small fw-semibold text-danger">Lý do giao thất bại</label>
+                                <div class="d-flex flex-wrap gap-1 mb-2">
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small quick-reason" data-reason="Khách không nghe máy nhiều lần">Không nghe máy</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small quick-reason" data-reason="Sai địa chỉ giao hàng">Sai địa chỉ</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small quick-reason" data-reason="Khách từ chối nhận hàng">Khách từ chối</button>
+                                </div>
+                                <input id="failReasonInput" name="reason" maxlength="200" required class="form-control form-control-sm mb-2" placeholder="Nhập lý do cụ thể..." />
+                                <button type="submit" class="btn btn-danger btn-sm w-100">Xác nhận giao thất bại</button>
+                            </form>
+                        </div>
+                    }
+
                     <a asp-action="@(Model.IsMine ? "MyDeliveries" : "AvailableOrders")" class="btn btn-outline-secondary">Quay lại</a>
                 </div>
             </div>
         </div>
     </div>
 </div>
-@section Scripts { <script src="~/js/driver.js" asp-append-version="true"></script> }
+@section Scripts {
+    <script src="~/js/driver.js" asp-append-version="true"></script>
+    <script>
+        document.querySelectorAll('.quick-reason').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var input = document.getElementById('failReasonInput');
+                if (input) input.value = btn.dataset.reason || '';
+            });
+        });
+    </script>
+}

@@ -1,7 +1,9 @@
 using FoodOrder.Data;
 using FoodOrder.Models.Entities;
+using FoodOrder.Repositories;
 using FoodOrder.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,6 +24,11 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 })
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
+
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    options.ValidationInterval = TimeSpan.Zero;
+});
 
 // Add services to the container.
 // Đường dẫn trang đăng nhập / từ chối truy cập (AccountController)
@@ -45,6 +52,10 @@ builder.Services.AddSession(options =>
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICartService, SessionCartService>();
+builder.Services.AddScoped<IMenuItemRepository, MenuItemRepository>();
+builder.Services.AddScoped<IRestaurantCertificationRepository, RestaurantCertificationRepository>();
+builder.Services.AddScoped<IMenuItemApprovalService, MenuItemApprovalService>();
+builder.Services.AddScoped<IRestaurantCertificationService, RestaurantCertificationService>();
 
 var app = builder.Build();
 
@@ -53,9 +64,27 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-    // TẠM THỜI: tạo quyền + tài khoản mẫu để đăng nhập thử (xem Data/DevDataSeeder.cs)
+    // Chống lỗi 1801 (Database already exists) khi SQL Server vừa khởi động lại sau khi mở máy
+    for (var attempt = 1; attempt <= 3; attempt++)
+    {
+        try
+        {
+            if (!db.Database.CanConnect() || db.Database.GetPendingMigrations().Any())
+            {
+                db.Database.Migrate();
+            }
+            break;
+        }
+        catch (SqlException ex) when (attempt < 3 && (ex.Number == 1801 || ex.Number == 4060 || ex.Number == -2))
+        {
+            SqlConnection.ClearAllPools();
+            await Task.Delay(1500);
+        }
+    }
+
+    // Tạo quyền + tài khoản + dữ liệu mẫu (xem Data/DevDataSeeder.cs)
     await DevDataSeeder.SeedAsync(scope.ServiceProvider);
 }
 
@@ -81,6 +110,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+
+app.MapControllerRoute(
+    name: "areas",
+    pattern: "{area:exists}/{controller=Admin}/{action=Users}/{id?}")
+    .WithStaticAssets();
 
 app.MapControllerRoute(
     name: "default",

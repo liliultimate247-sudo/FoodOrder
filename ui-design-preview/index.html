@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FoodOrder — Modern UI Design Preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { black: '#090909', dark: '#171717', yellow: '#FFC629', yellowHover: '#F2B91E', cream: '#F4F0E9' }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Bebas Neue"', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#F8F9FA] text-[#090909] font-sans min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-50 bg-brand-black text-white border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <button onclick="navigate('home')" class="flex items-center gap-2 font-bold text-xl tracking-wide">
+          <span class="w-8 h-8 rounded-lg bg-brand-yellow text-brand-black flex items-center justify-center font-extrabold text-sm">FO</span>
+          <span class="font-display text-2xl tracking-wider">FOODORDER</span>
+        </button>
+        <span class="hidden md:inline-block text-xs px-2.5 py-1 rounded-full bg-white/10 text-brand-yellow font-semibold">UI Design Preview</span>
+      </div>
+
+      <!-- Role Switcher for Prototype -->
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <span class="text-white/60 text-xs hidden sm:inline">Xem giao diện Role:</span>
+        <select id="roleSelect" onchange="switchRole(this.value)" class="bg-brand-dark text-white border border-white/20 rounded-lg px-3 py-1.5 text-xs font-semibold focus:outline-none focus:border-brand-yellow">
+          <option value="Customer">Customer (Khách hàng)</option>
+          <option value="RestaurantOwner">RestaurantOwner (Chủ quán)</option>
+          <option value="Driver">Driver (Tài xế)</option>
+          <option value="Admin">Admin (Quản trị)</option>
+        </select>
+
+        <button onclick="navigate('cart')" id="navCartBtn" class="relative bg-brand-yellow hover:bg-brand-yellowHover text-brand-black font-bold px-3 py-1.5 rounded-lg text-xs transition">
+          Giỏ hàng (<span id="cartCount">1</span>)
+        </button>
+      </div>
+    </div>
+
+    <!-- Role Sub-navigation -->
+    <div class="bg-brand-dark border-t border-white/10">
+      <div id="subNav" class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap gap-2 text-xs font-medium"></div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main id="appMain" class="max-w-7xl w-full mx-auto px-4 py-6 flex-1"></main>
+
+  <!-- Footer -->
+  <footer class="bg-brand-black text-white/70 border-t border-white/10 mt-12">
+    <div class="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-4 gap-6 text-sm">
+      <div>
+        <div class="flex items-center gap-2 text-white font-bold mb-2">
+          <span class="w-7 h-7 rounded bg-brand-yellow text-brand-black flex items-center justify-center text-xs font-extrabold">FO</span>
+          <span>FoodOrder</span>
+        </div>
+        <p class="text-xs text-white/60">Nền tảng đặt đồ ăn trực tuyến hiện đại — Giao diện mẫu độc lập trong <code>ui-design-preview/</code>.</p>
+      </div>
+      <div>
+        <h4 class="text-white font-semibold mb-2">Khám phá</h4>
+        <ul class="space-y-1 text-xs">
+          <li><button onclick="navigate('home')" class="hover:text-brand-yellow">Trang chủ</button></li>
+          <li><button onclick="navigate('verified')" class="hover:text-brand-yellow">Quán đã kiểm định</button></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="text-white font-semibold mb-2">Khách hàng</h4>
+        <ul class="space-y-1 text-xs">
+          <li><button onclick="navigate('cart')" class="hover:text-brand-yellow">Giỏ hàng</button></li>
+          <li><button onclick="navigate('orders')" class="hover:text-brand-yellow">Đơn hàng của tôi</button></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="text-white font-semibold mb-2">Đối tác</h4>
+        <ul class="space-y-1 text-xs">
+          <li><button onclick="switchRole('RestaurantOwner')" class="hover:text-brand-yellow">Kênh Chủ Quán</button></li>
+          <li><button onclick="switchRole('Driver')" class="hover:text-brand-yellow">Kênh Tài Xế</button></li>
+          <li><button onclick="switchRole('Admin')" class="hover:text-brand-yellow">Admin Portal</button></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-brand-black text-white px-4 py-3 rounded-xl shadow-lg border border-brand-yellow/40 text-sm font-medium"></div>
+
+  <script>
+    const state = {
+      role: 'Customer',
+      screen: 'home',
+      selectedRestaurantId: 1,
+      selectedFoodId: 1,
+      filterCuisine: '',
+      filterOpenOnly: false,
+      search: '',
+      cart: [
+        { id: 1, name: 'Phở Bò Đặc Biệt', price: 55000, qty: 1, restaurant: 'Quán Ngon Demo' }
+      ],
+      restaurants: [
+        { id: 1, name: 'Quán Ngon Demo', cuisine: 'Món Việt', area: 'Quận 1', address: '123 Lê Lợi, Quận 1, TP.HCM', isOpen: true, verified: true, rating: 4.9, reviews: 128, certNo: 'ATTP-2026-001' },
+        { id: 2, name: 'Burger Bros Saigon', cuisine: 'Đồ ăn nhanh', area: 'Quận 3', address: '45 Võ Văn Tần, Quận 3, TP.HCM', isOpen: true, verified: true, rating: 4.8, reviews: 94, certNo: 'ATTP-2026-019' },
+        { id: 3, name: 'Trà Sữa Mây', cuisine: 'Trà sữa', area: 'Quận 7', address: '88 Nguyễn Thị Thập, Quận 7, TP.HCM', isOpen: false, verified: false, rating: 4.5, reviews: 42, certNo: '' }
+      ],
+      foods: [
+        { id: 1, restaurantId: 1, category: 'Bún - Phở', name: 'Phở Bò Đặc Biệt', price: 55000, desc: 'Nước dùng hầm xương 12 giờ, thịt bò tái nạm gầu mềm ngọt.', available: true, approval: 'Approved' },
+        { id: 2, restaurantId: 1, category: 'Cơm văn phòng', name: 'Cơm Tấm Sườn Bì Chả', price: 50000, desc: 'Sườn nướng mật ong, bì thính, chả trứng hấp.', available: true, approval: 'Approved' },
+        { id: 3, restaurantId: 2, category: 'Đồ ăn nhanh', name: 'Double Cheese Burger', price: 79000, desc: '2 lớp bò Úc nướng lửa hồng và phô mai Cheddar tan chảy.', available: true, approval: 'Approved' },
+        { id: 4, restaurantId: 1, category: 'Đồ uống', name: 'Trà Đào Cam Sả', price: 35000, desc: 'Trà đào thanh mát kèm lát cam tươi.', available: true, approval: 'Pending' }
+      ],
+      orders: [
+        { code: 'ORD-2026-001', customer: 'Khách hàng Demo', restaurant: 'Quán Ngon Demo', driver: 'Tài xế Demo', total: 125000, status: 'Preparing', payment: 'COD' },
+        { code: 'ORD-2026-002', customer: 'Khách hàng Demo', restaurant: 'Burger Bros Saigon', driver: 'Chưa nhận', total: 94000, status: 'Placed', payment: 'OnlineSandbox' }
+      ]
+    };
+
+    const roleMenus = {
+      Customer: [
+        { id: 'home', label: 'Trang chủ' },
+        { id: 'verified', label: 'Quán kiểm định' },
+        { id: 'cart', label: 'Giỏ hàng' },
+        { id: 'checkout', label: 'Thanh toán' },
+        { id: 'orders', label: 'Đơn hàng của tôi' }
+      ],
+      RestaurantOwner: [
+        { id: 'owner_dash', label: 'Tổng quan quán' },
+        { id: 'owner_orders', label: 'Đơn hàng đến' },
+        { id: 'owner_menu', label: 'Thực đơn & Thêm nhiều món' },
+        { id: 'owner_cert', label: 'Chứng nhận VSATTP' }
+      ],
+      Driver: [
+        { id: 'driver_dash', label: 'Đơn có thể nhận' },
+        { id: 'driver_active', label: 'Đơn đang giao' }
+      ],
+      Admin: [
+        { id: 'admin_dash', label: 'Dashboard Admin' },
+        { id: 'admin_food', label: 'Duyệt món ăn' },
+        { id: 'admin_cert', label: 'Kiểm định quán' },
+        { id: 'admin_users', label: 'Khách hàng & Tài xế' }
+      ]
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+
+    function fmt(n) { return n.toLocaleString('vi-VN') + ' đ'; }
+
+    function switchRole(role) {
+      state.role = role;
+      document.getElementById('roleSelect').value = role;
+      document.getElementById('navCartBtn').classList.toggle('hidden', role !== 'Customer');
+      navigate(roleMenus[role][0].id);
+    }
+
+    function navigate(screen, id) {
+      state.screen = screen;
+      if (screen === 'restaurant' && id) state.selectedRestaurantId = id;
+      if (screen === 'food' && id) state.selectedFoodId = id;
+      renderSubNav();
+      renderMain();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderSubNav() {
+      const items = roleMenus[state.role];
+      document.getElementById('subNav').innerHTML = items.map(m => `
+        <button onclick="navigate('${m.id}')" class="px-3 py-1 rounded-full transition ${state.screen === m.id ? 'bg-brand-yellow text-brand-black font-bold' : 'text-white/80 hover:text-brand-yellow'}">
+          ${m.label}
+        </button>
+      `).join('');
+      document.getElementById('cartCount').textContent = state.cart.reduce((s, i) => s + i.qty, 0);
+    }
+
+    function addToCart(foodId) {
+      const food = state.foods.find(f => f.id === foodId);
+      if (!food) return;
+      const rest = state.restaurants.find(r => r.id === food.restaurantId);
+      const existing = state.cart.find(c => c.id === foodId);
+      if (existing) existing.qty++;
+      else state.cart.push({ id: food.id, name: food.name, price: food.price, qty: 1, restaurant: rest.name });
+      renderSubNav();
+      showToast(`Đã thêm "${food.name}" vào giỏ hàng`);
+    }
+
+    function renderMain() {
+      const el = document.getElementById('appMain');
+      if (state.screen === 'home') el.innerHTML = renderHome();
+      else if (state.screen === 'restaurant') el.innerHTML = renderRestaurantDetail();
+      else if (state.screen === 'food') el.innerHTML = renderFoodDetail();
+      else if (state.screen === 'verified') el.innerHTML = renderVerified();
+      else if (state.screen === 'cart') el.innerHTML = renderCart();
+      else if (state.screen === 'checkout') el.innerHTML = renderCheckout();
+      else if (state.screen === 'orders') el.innerHTML = renderCustomerOrders();
+      else if (state.screen.startsWith('owner_')) el.innerHTML = renderOwner();
+      else if (state.screen.startsWith('driver_')) el.innerHTML = renderDriver();
+      else if (state.screen.startsWith('admin_')) el.innerHTML = renderAdmin();
+    }
+
+    function renderHome() {
+      const filtered = state.restaurants.filter(r =>
+        (!state.filterCuisine || r.cuisine === state.filterCuisine) &&
+        (!state.filterOpenOnly || r.isOpen) &&
+        (!state.search || r.name.toLowerCase().includes(state.search.toLowerCase()))
+      );
+      return `
+        <section class="bg-brand-black text-white rounded-2xl p-6 md:p-10 mb-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-7">
+            <div class="text-xs font-bold tracking-widest text-brand-yellow uppercase mb-2">CRAFTED FLAVORS • DELIVERED FRESH</div>
+            <h1 class="font-display text-5xl md:text-6xl leading-none mb-3">GOOD FOOD.<br/><span class="text-brand-yellow">BETTER MOMENTS.</span></h1>
+            <p class="text-white/70 text-sm md:text-base mb-5 max-w-xl">Khám phá hàng trăm nhà hàng uy tín, đặt món nhanh chóng và theo dõi đơn hàng trực tiếp.</p>
+            <div class="flex flex-wrap gap-3">
+              <a href="#list" class="bg-brand-yellow hover:bg-brand-yellowHover text-brand-black font-bold px-5 py-2.5 rounded-xl text-sm">Order Online</a>
+              <button onclick="navigate('verified')" class="border border-white/30 hover:border-brand-yellow text-white px-5 py-2.5 rounded-xl text-sm">Quán đã kiểm định</button>
+            </div>
+          </div>
+          <div class="lg:col-span-5 bg-brand-dark border border-white/10 rounded-2xl p-6 text-center">
+            <span class="inline-block bg-brand-yellow text-brand-black text-xs font-bold px-3 py-1 rounded-full mb-3">HOT & FRESH</span>
+            <div class="font-display text-4xl text-white">FOODORDER</div>
+            <div class="text-xs text-brand-yellow mt-1">SIGNATURE DELIVERY</div>
+          </div>
+        </section>
+
+        <div id="list" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <aside class="lg:col-span-3 bg-white rounded-2xl border border-black/10 p-4 lg:sticky lg:top-28">
+            <h2 class="font-bold text-base mb-3 pb-2 border-b">Bộ lọc</h2>
+            <div class="space-y-3 text-sm">
+              <div>
+                <label class="block text-xs font-semibold text-gray-500 mb-1">Tìm kiếm</label>
+                <input type="text" value="${state.search}" oninput="state.search=this.value;renderMain()" placeholder="Tên quán..." class="w-full border rounded-lg px-3 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-500 mb-1">Loại ẩm thực</label>
+                <select onchange="state.filterCuisine=this.value;renderMain()" class="w-full border rounded-lg px-3 py-1.5 text-sm">
+                  <option value="">Tất cả</option>
+                  <option value="Món Việt" ${state.filterCuisine==='Món Việt'?'selected':''}>Món Việt</option>
+                  <option value="Đồ ăn nhanh" ${state.filterCuisine==='Đồ ăn nhanh'?'selected':''}>Đồ ăn nhanh</option>
+                  <option value="Trà sữa" ${state.filterCuisine==='Trà sữa'?'selected':''}>Trà sữa</option>
+                </select>
+              </div>
+              <label class="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                <input type="checkbox" ${state.filterOpenOnly?'checked':''} onchange="state.filterOpenOnly=this.checked;renderMain()" />
+                <span>Chỉ hiện quán đang mở cửa</span>
+              </label>
+              <button onclick="state.filterCuisine='';state.filterOpenOnly=false;state.search='';renderMain()" class="w-full border border-black/20 rounded-lg py-1.5 text-xs font-semibold hover:bg-gray-50">Xóa tất cả</button>
+            </div>
+          </aside>
+
+          <section class="lg:col-span-9 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            ${filtered.map(r => `
+              <div class="bg-white rounded-2xl border border-black/10 overflow-hidden shadow-sm hover:-translate-y-1 transition flex flex-col">
+                <div class="aspect-[4/3] bg-brand-cream flex items-center justify-center font-bold text-gray-500 relative">
+                  <span>${r.name}</span>
+                  <span class="absolute top-3 right-3 text-xs px-2.5 py-1 rounded-full font-semibold ${r.isOpen ? 'bg-green-600 text-white' : 'bg-gray-600 text-white'}">${r.isOpen ? 'Đang mở' : 'Đóng cửa'}</span>
+                </div>
+                <div class="p-4 flex-1 flex flex-col">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <h3 class="font-bold text-base truncate">${r.name}</h3>
+                    <span class="text-xs font-bold bg-brand-yellow/25 px-2 py-0.5 rounded">★ ${r.rating}</span>
+                  </div>
+                  <p class="text-xs text-gray-500 mb-2">${r.cuisine} • ${r.area}</p>
+                  ${r.verified ? '<span class="inline-block w-fit text-[11px] font-semibold text-green-700 bg-green-100 px-2 py-0.5 rounded-full mb-3">✓ Đã qua kiểm định</span>' : ''}
+                  <button onclick="navigate('restaurant', ${r.id})" class="mt-auto w-full bg-brand-yellow hover:bg-brand-yellowHover text-brand-black font-bold py-2 rounded-xl text-xs">Xem thực đơn</button>
+                </div>
+              </div>
+            `).join('')}
+          </section>
+        </div>
+      `;
+    }
+
+    function renderRestaurantDetail() {
+      const r = state.restaurants.find(x => x.id === state.selectedRestaurantId) || state.restaurants[0];
+      const items = state.foods.filter(f => f.restaurantId === r.id && f.approval === 'Approved');
+      return `
+        <button onclick="navigate('home')" class="text-xs font-semibold text-gray-600 hover:text-black mb-4">&larr; Quay lại trang chủ</button>
+        <div class="bg-white rounded-2xl border border-black/10 p-6 mb-6 flex flex-col md:flex-row justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <h1 class="text-2xl font-bold">${r.name}</h1>
+              ${r.verified ? '<span class="text-xs font-semibold text-green-700 bg-green-100 px-2.5 py-0.5 rounded-full">✓ Quán đã qua kiểm định</span>' : ''}
+            </div>
+            <p class="text-sm text-gray-500">${r.address} • ★ ${r.rating} (${r.reviews} đánh giá)</p>
+          </div>
+          <span class="self-start text-xs font-bold px-3 py-1.5 rounded-full ${r.isOpen ? 'bg-green-600 text-white' : 'bg-gray-500 text-white'}">${r.isOpen ? 'Đang mở cửa' : 'Đang đóng cửa'}</span>
+        </div>
+        <h2 class="text-lg font-bold mb-4">Thực đơn đã duyệt (${items.length} món)</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${items.map(f => `
+            <div class="bg-white rounded-2xl border border-black/10 p-4 flex flex-col justify-between">
+              <div>
+                <div class="aspect-[4/3] bg-brand-cream rounded-xl mb-3 flex items-center justify-center text-sm font-semibold text-gray-500">${f.name}</div>
+                <button onclick="navigate('food', ${f.id})" class="font-bold text-base hover:underline text-left">${f.name}</button>
+                <p class="text-xs text-gray-500 mt-1 mb-3">${f.desc}</p>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t">
+                <span class="font-bold text-base">${fmt(f.price)}</span>
+                <button onclick="addToCart(${f.id})" class="bg-brand-yellow hover:bg-brand-yellowHover text-brand-black font-bold px-3 py-1.5 rounded-lg text-xs">+ Thêm</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderFoodDetail() {
+      const f = state.foods.find(x => x.id === state.selectedFoodId) || state.foods[0];
+      const r = state.restaurants.find(x => x.id === f.restaurantId);
+      return `
+        <button onclick="navigate('restaurant', ${r.id})" class="text-xs font-semibold text-gray-600 hover:text-black mb-4">&larr; Quay lại ${r.name}</button>
+        <div class="bg-white rounded-2xl border border-black/10 overflow-hidden grid grid-cols-1 md:grid-cols-2">
+          <div class="aspect-[4/3] md:aspect-auto bg-brand-cream flex items-center justify-center font-bold text-gray-500 p-8">${f.name}</div>
+          <div class="p-6 md:p-8 flex flex-col">
+            <span class="text-xs font-semibold bg-gray-100 px-2.5 py-1 rounded w-fit mb-2">${f.category}</span>
+            <h1 class="text-2xl font-bold mb-1">${f.name}</h1>
+            <p class="text-xs text-gray-500 mb-4">Quán: ${r.name}</p>
+            <div class="text-2xl font-extrabold mb-4">${fmt(f.price)}</div>
+            <p class="text-sm text-gray-600 mb-6">${f.desc}</p>
+            <button onclick="addToCart(${f.id})" class="mt-auto w-full bg-brand-yellow hover:bg-brand-yellowHover text-brand-black font-bold py-3 rounded-xl text-sm">Thêm vào giỏ hàng</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderVerified() {
+      const list = state.restaurants.filter(r => r.verified);
+      return `
+        <h1 class="text-2xl font-bold mb-2">Quán đã qua kiểm định VSATTP</h1>
+        <p class="text-sm text-gray-500 mb-6">Danh sách các nhà hàng đã được Admin xác minh giấy phép kinh doanh và an toàn thực phẩm.</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${list.map(r => `
+            <div class="bg-white rounded-2xl border border-black/10 p-5 flex justify-between items-start">
+              <div>
+                <span class="inline-block text-xs font-semibold text-green-700 bg-green-100 px-2.5 py-0.5 rounded-full mb-2">✓ Đã kiểm định</span>
+                <h3 class="font-bold text-lg">${r.name}</h3>
+                <p class="text-xs text-gray-500 mb-2">${r.address}</p>
+                <p class="text-xs"><strong>Số VSATTP:</strong> ${r.certNo}</p>
+              </div>
+              <button onclick="navigate('restaurant', ${r.id})" class="bg-brand-yellow text-brand-black font-bold px-3 py-2 rounded-xl text-xs">Xem quán</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderCart() {
+      const sub = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+      return `
+        <h1 class="text-2xl font-bold mb-4">Giỏ hàng của bạn</h1>
+        ${state.cart.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-gray-500">Giỏ hàng đang trống.</div>` : `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-8 bg-white rounded-2xl border border-black/10 p-5 space-y-4">
+              ${state.cart.map((c, idx) => `
+                <div class="flex items-center justify-between border-b pb-3">
+                  <div>
+                    <div class="font-bold">${c.name}</div>
+                    <div class="text-xs text-gray-500">${c.restaurant} • ${fmt(c.price)}</div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button onclick="state.cart[${idx}].qty=Math.max(1,state.cart[${idx}].qty-1);renderMain();renderSubNav()" class="w-7 h-7 border rounded font-bold">-</button>
+                    <span class="w-6 text-center text-sm font-bold">${c.qty}</span>
+                    <button onclick="state.cart[${idx}].qty++;renderMain();renderSubNav()" class="w-7 h-7 border rounded font-bold">+</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="lg:col-span-4 bg-white rounded-2xl border border-black/10 p-5 h-fit">
+              <h3 class="font-bold mb-3">Tóm tắt đơn hàng</h3>
+              <div class="flex justify-between text-sm mb-1"><span>Tạm tính</span><span>${fmt(sub)}</span></div>
+              <div class="flex justify-between text-sm mb-3"><span>Phí giao hàng</span><span>15.000 đ</span></div>
+              <div class="flex justify-between font-bold text-lg border-t pt-3 mb-4"><span>Tổng cộng</span><span>${fmt(sub + 15000)}</span></div>
+              <button onclick="navigate('checkout')" class="w-full bg-brand-yellow hover:bg-brand-yellowHover text-brand-black font-bold py-2.5 rounded-xl text-sm">Tiến hành đặt hàng</button>
+            </div>
+          </div>
+        `}
+      `;
+    }
+
+    function renderCheckout() {
+      const sub = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+      return `
+        <h1 class="text-2xl font-bold mb-4">Thanh toán</h1>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-black/10 p-6 space-y-4">
+            <div><label class="block text-xs font-semibold mb-1">Địa chỉ giao hàng</label><input type="text" value="123 Nguyễn Huệ, Quận 1, TP.HCM" class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Phương thức thanh toán</label>
+              <select class="w-full border rounded-lg px-3 py-2 text-sm"><option>Thanh toán khi nhận hàng (COD)</option><option>Thanh toán Online (Sandbox)</option></select>
+            </div>
+          </div>
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-black/10 p-6">
+            <h3 class="font-bold mb-3">Tổng thanh toán: ${fmt(sub + 15000)}</h3>
+            <button onclick="showToast('Đặt hàng thành công! (Idempotency Key verified)');navigate('orders')" class="w-full bg-brand-yellow hover:bg-brand-yellowHover text-brand-black font-bold py-3 rounded-xl text-sm">Xác nhận đặt hàng</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCustomerOrders() {
+      return `
+        <h1 class="text-2xl font-bold mb-4">Đơn hàng của tôi</h1>
+        <div class="space-y-3">
+          ${state.orders.map(o => `
+            <div class="bg-white rounded-2xl border border-black/10 p-5 flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <div class="font-bold">${o.code} — ${o.restaurant}</div>
+                <div class="text-xs text-gray-500">Tổng: ${fmt(o.total)} • ${o.payment}</div>
+              </div>
+              <span class="text-xs font-bold px-3 py-1 rounded-full bg-brand-yellow/25">${o.status}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderOwner() {
+      return `
+        <h1 class="text-2xl font-bold mb-4">Kênh Chủ Quán — Quán Ngon Demo</h1>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div class="bg-white rounded-2xl border border-black/10 p-4"><div class="text-xs text-gray-500">Đơn mới</div><div class="text-2xl font-bold">1</div></div>
+          <div class="bg-white rounded-2xl border border-black/10 p-4"><div class="text-xs text-gray-500">Đang chuẩn bị</div><div class="text-2xl font-bold">4</div></div>
+          <div class="bg-white rounded-2xl border border-black/10 p-4"><div class="text-xs text-gray-500">Trạng thái chứng nhận</div><div class="text-sm font-bold text-green-600 mt-1">✓ Đã xác minh VSATTP</div></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-black/10 p-5">
+          <h3 class="font-bold mb-3">Danh sách món & Trạng thái duyệt</h3>
+          <div class="space-y-2 text-sm">
+            ${state.foods.filter(f => f.restaurantId === 1).map(f => `
+              <div class="flex justify-between items-center border-b pb-2">
+                <span>${f.name} (${fmt(f.price)})</span>
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${f.approval==='Approved'?'bg-green-100 text-green-700':'bg-yellow-100 text-yellow-800'}">${f.approval}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDriver() {
+      return `
+        <h1 class="text-2xl font-bold mb-4">Kênh Tài Xế</h1>
+        <div class="space-y-3">
+          ${state.orders.map(o => `
+            <div class="bg-white rounded-2xl border border-black/10 p-5 flex justify-between items-center">
+              <div>
+                <div class="font-bold">${o.code} (${o.restaurant})</div>
+                <div class="text-xs text-gray-500">Thu hộ: ${fmt(o.total)} • Trạng thái: ${o.status}</div>
+              </div>
+              <button onclick="showToast('Đã cập nhật trạng thái giao hàng')" class="bg-brand-yellow text-brand-black font-bold px-4 py-2 rounded-xl text-xs">Nhận / Giao đơn</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderAdmin() {
+      return `
+        <h1 class="text-2xl font-bold mb-4">Admin Portal</h1>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div class="bg-white rounded-2xl border border-black/10 p-4"><div class="text-xs text-gray-500">Tổng nhà hàng</div><div class="text-2xl font-bold">${state.restaurants.length}</div></div>
+          <div class="bg-white rounded-2xl border border-black/10 p-4"><div class="text-xs text-gray-500">Món chờ duyệt</div><div class="text-2xl font-bold text-yellow-600">${state.foods.filter(f=>f.approval==='Pending').length}</div></div>
+          <div class="bg-white rounded-2xl border border-black/10 p-4"><div class="text-xs text-gray-500">Tổng đơn đặt</div><div class="text-2xl font-bold">${state.orders.length}</div></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-black/10 p-5">
+          <h3 class="font-bold mb-3">Duyệt món ăn</h3>
+          ${state.foods.map(f => `
+            <div class="flex justify-between items-center border-b py-2 text-sm">
+              <span>${f.name} — ${fmt(f.price)}</span>
+              <div class="flex gap-2">
+                <span class="text-xs px-2 py-0.5 rounded bg-gray-100">${f.approval}</span>
+                <button onclick="f.approval='Approved';showToast('Đã duyệt món')" class="bg-green-600 text-white text-xs px-2.5 py-1 rounded">Duyệt</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    switchRole('Customer');
+  </script>
+</body>
+</html>

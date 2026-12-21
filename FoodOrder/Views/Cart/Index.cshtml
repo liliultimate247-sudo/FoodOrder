@@ -13,7 +13,16 @@
     </ol>
 </nav>
 
-<h1 class="h3 fw-bold mb-4">Giỏ hàng của bạn</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div class="d-flex align-items-center gap-2">
+        <h1 class="h3 fw-bold mb-0">Giỏ hàng của bạn</h1>
+        @if (!Model.IsEmpty)
+        {
+            <span id="cartHeaderQty" class="badge bg-brand rounded-pill px-3 py-2">@Model.TotalQuantity món</span>
+        }
+    </div>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-outline-secondary">Tiếp tục mua sắm</a>
+</div>
 
 @foreach (var warning in warnings)
 {
@@ -48,18 +57,10 @@ else
                 <ul class="list-group list-group-flush">
                     @foreach (var line in Model.Items)
                     {
-                        <li class="list-group-item p-3">
+                        <li class="list-group-item p-3" data-cart-line="@line.LineId">
                             <div class="d-flex gap-3">
-                                @if (!string.IsNullOrEmpty(line.ImageUrl))
-                                {
-                                    <img src="@line.ImageUrl" class="cart-thumb rounded-3 flex-shrink-0" alt="@line.Name" />
-                                }
-                                else
-                                {
-                                    <div class="cart-thumb rounded-3 flex-shrink-0 bg-secondary-subtle d-flex align-items-center justify-content-center text-muted small text-center p-1">
-                                        @line.Name
-                                    </div>
-                                }
+                                <img src="@(string.IsNullOrEmpty(line.ImageUrl) ? "/images/sarab/menu/1.jpg" : line.ImageUrl)"
+                                     class="cart-thumb rounded-3 flex-shrink-0" alt="@line.Name" />
 
                                 <div class="flex-grow-1 min-w-0">
                                     <div class="d-flex justify-content-between align-items-start gap-2">
@@ -75,28 +76,31 @@ else
                                             }
                                             <div class="small text-muted">@line.UnitPrice.ToString("N0") đ / phần</div>
                                         </div>
-                                        <form asp-action="Remove" method="post">
+                                        <form asp-action="Remove" method="post" class="fo-ajax-cart-qty">
                                             <input type="hidden" name="lineId" value="@line.LineId" />
-                                            <button type="submit" class="btn btn-sm btn-link text-danger text-decoration-none p-0">Xóa</button>
+                                            <button type="submit" class="btn btn-sm btn-link text-danger text-decoration-none p-0" title="Xóa món">
+                                                <i class="fas fa-trash-alt me-1"></i>Xóa
+                                            </button>
                                         </form>
                                     </div>
 
                                     <div class="d-flex justify-content-between align-items-center mt-2">
-                                        <div class="qty-control d-inline-flex align-items-center border rounded-pill">
-                                            <form asp-action="Decrease" method="post">
+                                        <div class="qty-control d-inline-flex align-items-center border rounded-pill bg-light">
+                                            <form asp-action="Decrease" method="post" class="fo-ajax-cart-qty">
                                                 <input type="hidden" name="lineId" value="@line.LineId" />
                                                 <button type="submit" class="btn btn-sm btn-link text-brand text-decoration-none fw-bold px-3"
                                                         aria-label="Giảm số lượng @line.Name">&minus;</button>
                                             </form>
-                                            <span class="fw-semibold px-1" aria-label="Số lượng">@line.Quantity</span>
-                                            <form asp-action="Increase" method="post">
+                                            <span class="fw-bold px-2" data-line-qty aria-label="Số lượng">@line.Quantity</span>
+                                            <form asp-action="Increase" method="post" class="fo-ajax-cart-qty">
                                                 <input type="hidden" name="lineId" value="@line.LineId" />
                                                 <button type="submit" class="btn btn-sm btn-link text-brand text-decoration-none fw-bold px-3"
+                                                        data-inc-btn
                                                         aria-label="Tăng số lượng @line.Name"
                                                         disabled="@(line.Quantity >= ShoppingCart.MaxQuantityPerLine)">+</button>
                                             </form>
                                         </div>
-                                        <span class="fw-bold text-brand">@line.LineTotal.ToString("N0") đ</span>
+                                        <span class="fw-bold text-brand" data-line-total>@line.LineTotal.ToString("N0") đ</span>
                                     </div>
                                 </div>
                             </div>
@@ -114,15 +118,15 @@ else
             <aside class="card border-0 shadow-sm rounded-4 p-4 summary-sticky">
                 <h2 class="h5 fw-bold mb-3">Tóm tắt đơn hàng</h2>
                 <dl class="row small mb-0">
-                    <dt class="col-7 fw-normal text-muted">Tạm tính (@Model.TotalQuantity món)</dt>
-                    <dd class="col-5 text-end mb-2">@Model.SubTotal.ToString("N0") đ</dd>
+                    <dt class="col-7 fw-normal text-muted">Tạm tính (<span id="cartSummaryQty">@Model.TotalQuantity</span> món)</dt>
+                    <dd class="col-5 text-end mb-2" id="cartSummarySubTotal">@Model.SubTotal.ToString("N0") đ</dd>
                     <dt class="col-7 fw-normal text-muted">Phí giao hàng</dt>
                     <dd class="col-5 text-end mb-2">@ShoppingCart.DeliveryFee.ToString("N0") đ</dd>
                 </dl>
                 <hr />
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <span class="fw-bold">Tổng cộng</span>
-                    <span class="fs-5 fw-bold text-brand">@Model.Total.ToString("N0") đ</span>
+                    <span class="fs-5 fw-bold text-brand" id="cartSummaryTotal">@Model.Total.ToString("N0") đ</span>
                 </div>
                 <a asp-controller="Checkout" asp-action="Index" class="btn btn-brand w-100 py-2">Tiến hành thanh toán</a>
                 @if (User.Identity?.IsAuthenticated != true)

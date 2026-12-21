@@ -1,0 +1,115 @@
+@model FoodOrder.Models.ViewModels.RegisterViewModel
+@{
+    ViewData["Title"] = "Đăng ký tài khoản";
+}
+
+<div class="row justify-content-center py-4">
+    <div class="col-12 col-md-8 col-lg-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <div class="text-center mb-3">
+                    <div class="bico mx-auto mb-2"><i class="fas fa-utensils"></i></div>
+                    <h2 class="h4 mb-1">@ViewData["Title"]</h2>
+                    <p class="text-muted small mb-0">Tạo tài khoản Khách hàng, Chủ quán hoặc Tài xế</p>
+                </div>
+                <form asp-action="Register" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label"></label>
+                        <input asp-for="FullName" class="form-control" autocomplete="name" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" autocomplete="email" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="PhoneNumber" class="form-label"></label>
+                            <input asp-for="PhoneNumber" class="form-control" autocomplete="tel" />
+                            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Role" class="form-label"></label>
+                            <select asp-for="Role" class="form-select" id="registerRoleSelect">
+                                <option value="Customer">Khách hàng (Customer)</option>
+                                <option value="RestaurantOwner">Chủ nhà hàng (RestaurantOwner)</option>
+                                <option value="Driver">Tài xế (Driver)</option>
+                            </select>
+                            <span asp-validation-for="Role" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div id="driverFields" class="border rounded-3 p-3 mb-3 bg-light" style="display: @(Model.Role == "Driver" ? "block" : "none");">
+                        <div class="small fw-semibold text-dark mb-2">Thông tin phương tiện tài xế</div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="VehicleType" class="form-label"></label>
+                                <select asp-for="VehicleType" class="form-select">
+                                    <option value="">-- Chọn loại xe --</option>
+                                    <option value="Xe máy">Xe máy</option>
+                                    <option value="Xe tay ga">Xe tay ga</option>
+                                    <option value="Xe đạp điện">Xe đạp điện</option>
+                                    <option value="Ô tô">Ô tô</option>
+                                </select>
+                                <span asp-validation-for="VehicleType" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="LicensePlate" class="form-label"></label>
+                                <input asp-for="LicensePlate" class="form-control" placeholder="VD: 59X1-12345" />
+                                <span asp-validation-for="LicensePlate" class="text-danger small"></span>
+                            </div>
+                        </div>
+                        <div class="form-text mt-2">Hồ sơ tài xế sẽ cần quản trị viên phê duyệt trước khi bạn có thể nhận đơn giao hàng.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Address" class="form-label"></label>
+                        <input asp-for="Address" class="form-control" autocomplete="street-address" />
+                        <span asp-validation-for="Address" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label asp-for="Password" class="form-label"></label>
+                            <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="Password" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ConfirmPassword" class="form-label"></label>
+                            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-brand btn-lg rounded-pill w-100">Đăng ký</button>
+                </form>
+
+                <hr class="my-3" />
+                <div class="text-center small">
+                    Đã có tài khoản? <a asp-action="Login">Đăng nhập ngay</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var roleSelect = document.getElementById('registerRoleSelect');
+            var driverFields = document.getElementById('driverFields');
+            if (!roleSelect || !driverFields) return;
+            function toggleDriverFields() {
+                driverFields.style.display = roleSelect.value === 'Driver' ? 'block' : 'none';
+            }
+            roleSelect.addEventListener('change', toggleDriverFields);
+            toggleDriverFields();
+        })();
+    </script>
+}

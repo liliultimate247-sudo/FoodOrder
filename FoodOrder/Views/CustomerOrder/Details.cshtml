@@ -166,3 +166,90 @@
         </section>
     </div>
 </div>
+
+
+@if (Model.Status == OrderStatus.Delivered)
+{
+    var restaurantReview = Model.Reviews.FirstOrDefault(r => r.RestaurantId != null);
+    var driverReview = Model.Reviews.FirstOrDefault(r => r.DriverId != null);
+    <div class="row g-4 mt-1">
+        <div class="col-lg-6">
+            <section class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h2 class="h6 fw-bold mb-3">Đánh giá nhà hàng (@Model.Restaurant.Name)</h2>
+                    @if (restaurantReview != null)
+                    {
+                        <div class="bg-light rounded-3 p-3 small">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="badge bg-warning text-dark">@restaurantReview.Rating ★</span>
+                                <span class="text-muted">@restaurantReview.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                            </div>
+                            <p class="mb-0">@(string.IsNullOrWhiteSpace(restaurantReview.Comment) ? "Bạn đã gửi đánh giá cho nhà hàng." : restaurantReview.Comment)</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <form asp-action="Review" asp-route-id="@Model.Id" method="post">
+                            <div class="mb-3">
+                                <label for="rating" class="form-label small fw-semibold">Số sao</label>
+                                <select id="rating" name="rating" class="form-select form-select-sm">
+                                    <option value="5">5 sao - Tuyệt vời</option>
+                                    <option value="4">4 sao - Hài lòng</option>
+                                    <option value="3">3 sao - Bình thường</option>
+                                    <option value="2">2 sao - Chưa tốt</option>
+                                    <option value="1">1 sao - Tệ</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="comment" class="form-label small fw-semibold">Nhận xét</label>
+                                <input id="comment" name="comment" maxlength="500" class="form-control form-control-sm" placeholder="Chia sẻ trải nghiệm về món ăn, nhà hàng..." />
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-brand px-4">Gửi đánh giá nhà hàng</button>
+                        </form>
+                    }
+                </div>
+            </section>
+        </div>
+
+        @if (Model.Driver != null)
+        {
+            <div class="col-lg-6">
+                <section class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body p-4">
+                        <h2 class="h6 fw-bold mb-3">Đánh giá tài xế (@Model.Driver.User.FullName)</h2>
+                        @if (driverReview != null)
+                        {
+                            <div class="bg-light rounded-3 p-3 small">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="badge bg-warning text-dark">@driverReview.Rating ★</span>
+                                    <span class="text-muted">@driverReview.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                                </div>
+                                <p class="mb-0">@(string.IsNullOrWhiteSpace(driverReview.Comment) ? "Bạn đã gửi đánh giá cho tài xế." : driverReview.Comment)</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <form asp-action="ReviewDriver" asp-route-id="@Model.Id" method="post">
+                                <div class="mb-3">
+                                    <label for="driverRating" class="form-label small fw-semibold">Số sao</label>
+                                    <select id="driverRating" name="driverRating" class="form-select form-select-sm">
+                                        <option value="5">5 sao - Giao nhanh, nhiệt tình</option>
+                                        <option value="4">4 sao - Hài lòng</option>
+                                        <option value="3">3 sao - Bình thường</option>
+                                        <option value="2">2 sao - Chưa tốt</option>
+                                        <option value="1">1 sao - Tệ</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="driverComment" class="form-label small fw-semibold">Nhận xét</label>
+                                    <input id="driverComment" name="driverComment" maxlength="500" class="form-control form-control-sm" placeholder="Chia sẻ trải nghiệm giao hàng của tài xế..." />
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-brand px-4">Gửi đánh giá tài xế</button>
+                            </form>
+                        }
+                    </div>
+                </section>
+            </div>
+        }
+    </div>
+}

@@ -3,10 +3,12 @@
     ViewData["Title"] = Model.Restaurant.Name;
     var restaurant = Model.Restaurant;
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var restImg = string.IsNullOrEmpty(restaurant.ImageUrl) ? "/images/restaurants/bun-thit-nuong.jpg" : restaurant.ImageUrl;
+    var restUrl = Url.Action("Details", "Restaurant", new { id = restaurant.Id });
 }
 
 <nav aria-label="breadcrumb" class="mb-3">
-    <ol class="breadcrumb">
+    <ol class="breadcrumb small">
         <li class="breadcrumb-item">
             <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-brand">Trang chủ</a>
         </li>
@@ -17,32 +19,41 @@
 <!-- Restaurant Header -->
 <section class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
     <div class="row g-0">
-        <div class="col-md-5 col-lg-4">
-            @if (!string.IsNullOrEmpty(restaurant.ImageUrl))
-            {
-                <img src="@restaurant.ImageUrl" class="w-100 h-100 object-fit-cover" style="min-height: 240px;" alt="@restaurant.Name" />
-            }
-            else
-            {
-                <div class="w-100 h-100 bg-secondary-subtle d-flex align-items-center justify-content-center text-muted fw-semibold p-4" style="min-height: 240px;">
-                    @restaurant.Name
-                </div>
-            }
+        <div class="col-md-5 col-lg-4 fo-card-media">
+            <img src="@restImg" class="w-100 h-100 object-fit-cover" style="min-height: 250px;" alt="@restaurant.Name" />
+            <button type="button"
+                    class="fo-fav-btn position-absolute top-0 start-0 m-3"
+                    data-fav-key="rest-@restaurant.Id"
+                    data-fav-type="restaurant"
+                    data-fav-name="@restaurant.Name"
+                    data-fav-sub="@restaurant.CuisineType · @restaurant.Area"
+                    data-fav-img="@restImg"
+                    data-fav-url="@restUrl"
+                    title="Lưu nhà hàng yêu thích"
+                    aria-label="Yêu thích @restaurant.Name">
+                <i class="far fa-heart"></i>
+            </button>
         </div>
         <div class="col-md-7 col-lg-8">
             <div class="card-body p-4 d-flex flex-column h-100">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                     <h1 class="h3 fw-bold mb-0">@restaurant.Name</h1>
-                    <span class="badge @(restaurant.IsOpen ? "bg-success" : "bg-secondary") fs-6">
+                    <span class="badge rounded-pill @(restaurant.IsOpen ? "bg-success" : "bg-secondary") px-3 py-2">
+                        @if (restaurant.IsOpen)
+                        {
+                            <span class="fo-live-pulse me-1"></span>
+                        }
                         @(restaurant.IsOpen ? "Đang mở cửa" : "Đang đóng cửa")
                     </span>
                 </div>
 
                 <div class="d-flex flex-wrap align-items-center gap-3 text-muted small mb-3">
-                    <span class="badge bg-warning text-dark">★ @restaurant.AverageRating.ToString("0.0") (@restaurant.TotalReviews đánh giá)</span>
-                    <span>@restaurant.CuisineType</span>
+                    <span class="badge rounded-pill px-3 py-1" style="background: rgba(246,166,35,0.18); color: #b56c00;">
+                        <i class="fas fa-star me-1"></i>@restaurant.AverageRating.ToString("0.0") (@restaurant.TotalReviews đánh giá)
+                    </span>
+                    <span><i class="fas fa-utensils text-brand me-1"></i>@restaurant.CuisineType</span>
                     <span>&bull;</span>
-                    <span>@restaurant.Area</span>
+                    <span><i class="fas fa-map-marker-alt text-brand me-1"></i>@restaurant.Area</span>
                 </div>
 
                 @if (!string.IsNullOrWhiteSpace(restaurant.Description))
@@ -50,15 +61,16 @@
                     <p class="text-muted mb-3">@restaurant.Description</p>
                 }
 
-                <div class="row g-2 small text-muted mt-auto pt-2 border-top">
+                <div class="row g-2 small text-muted mt-auto pt-3 border-top">
                     <div class="col-sm-6">
-                        <strong>Địa chỉ:</strong> @restaurant.Address
+                        <i class="fas fa-location-dot text-brand me-1"></i><strong>Địa chỉ:</strong> @restaurant.Address
                     </div>
                     <div class="col-sm-6">
-                        <strong>Giờ mở cửa:</strong> @restaurant.OpeningHours
+                        <i class="fas fa-clock text-brand me-1"></i><strong>Giờ mở cửa:</strong> @restaurant.OpeningHours
                     </div>
                     <div class="col-sm-6">
-                        <strong>Điện thoại:</strong> @restaurant.Phone
+                        <i class="fas fa-phone-alt text-brand me-1"></i><strong>Điện thoại:</strong>
+                        <a href="tel:@restaurant.Phone" class="text-decoration-none text-dark">@restaurant.Phone</a>
                     </div>
                 </div>
             </div>
@@ -66,29 +78,111 @@
     </div>
 </section>
 
+<!-- Recommended Dishes Section -->
+@{
+    var recommendedItems = Model.MenuItems.Where(m => m.IsAvailable).Take(4).ToList();
+}
+@if (recommendedItems.Any())
+{
+    <section class="mb-4" data-aos="fade-up">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <span class="slbl" style="font-size: 1.2rem;">Best Sellers</span>
+                <h2 class="h4 fw-bold mb-0">Món ăn đề xuất</h2>
+            </div>
+            <span class="badge rounded-pill px-3 py-2" style="background: rgba(246,166,35,0.18); color: #b56c00;">
+                <i class="fas fa-fire me-1"></i>Gợi ý hôm nay
+            </span>
+        </div>
+        <div class="row row-cols-2 row-cols-md-4 g-3">
+            @foreach (var rec in recommendedItems)
+            {
+                var recImg = string.IsNullOrEmpty(rec.ImageUrl) ? "/images/sarab/menu/1.jpg" : rec.ImageUrl;
+                var recUrl = Url.Action("Details", "Food", new { id = rec.Id });
+                <div class="col">
+                    <div class="card h-100 border-0 shadow-sm fo-dish-card overflow-hidden">
+                        <div class="fo-card-media">
+                            <a href="@recUrl" class="d-block">
+                                <img src="@recImg" alt="@rec.Name" class="fo-img-4x3" />
+                            </a>
+                            <button type="button"
+                                    class="fo-fav-btn position-absolute top-0 end-0 m-2"
+                                    data-fav-key="food-@rec.Id"
+                                    data-fav-type="food"
+                                    data-fav-name="@rec.Name"
+                                    data-fav-sub="@rec.Price.ToString("N0") đ"
+                                    data-fav-img="@recImg"
+                                    data-fav-url="@recUrl"
+                                    title="Yêu thích món này"
+                                    aria-label="Yêu thích @rec.Name">
+                                <i class="far fa-heart"></i>
+                            </button>
+                            <div class="fo-card-overlay-bar">
+                                <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-1 fo-quick-view-btn" data-food-id="@rec.Id" style="font-size: 0.72rem;">
+                                    <i class="fas fa-eye text-brand me-1"></i>Xem nhanh
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body p-3 d-flex flex-column">
+                            <h3 class="h6 fw-bold mb-1 text-truncate">
+                                <a href="@recUrl" class="text-decoration-none text-dark">@rec.Name</a>
+                            </h3>
+                            <div class="fw-bold text-brand mb-2">@rec.Price.ToString("N0") đ</div>
+                            @if (restaurant.IsOpen)
+                            {
+                                <button type="button" class="btn btn-sm btn-brand rounded-pill mt-auto w-100 fo-quick-view-btn" data-food-id="@rec.Id">
+                                    <i class="fas fa-plus me-1"></i>Đặt món
+                                </button>
+                            }
+                            else
+                            {
+                                <a href="@recUrl" class="btn btn-sm btn-outline-secondary rounded-pill mt-auto w-100">Xem chi tiết</a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}
+
 <!-- Menu Section -->
 @if (!Model.Categories.Any() && !Model.MenuItems.Any())
 {
     <div class="bg-white rounded-4 p-5 text-center shadow-sm">
+        <i class="fas fa-utensils fa-2x text-brand mb-3"></i>
         <h2 class="h5 fw-bold mb-2">Thực đơn đang được cập nhật</h2>
         <p class="text-muted mb-3">Nhà hàng hiện chưa có món ăn nào.</p>
-        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-brand">Quay lại trang chủ</a>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-brand rounded-pill px-4">Quay lại trang chủ</a>
     </div>
 }
 else
 {
-    <!-- Category Quick Navigation -->
-    @if (Model.Categories.Any())
-    {
-        <div class="d-flex flex-wrap gap-2 mb-4">
-            @foreach (var category in Model.Categories)
-            {
-                <a href="#cat-@category.Id" class="btn btn-sm btn-outline-brand rounded-pill px-3">
-                    @category.Name
-                </a>
-            }
+    <!-- Category Quick Navigation + Instant Menu Filter -->
+    <div class="fo-filter-bar mb-4">
+        @if (Model.Categories.Any())
+        {
+            <div class="d-flex align-items-center gap-2 overflow-x-auto text-nowrap">
+                <span class="small fw-semibold text-muted me-1"><i class="fas fa-list-ul text-brand me-1"></i>Thực đơn:</span>
+                @{ var firstCat = true; }
+                @foreach (var category in Model.Categories)
+                {
+                    <a href="#cat-@category.Id" class="fo-seg-btn fo-rest-cat-pill @(firstCat ? "active" : "") flex-shrink-0">
+                        @category.Name
+                    </a>
+                    firstCat = false;
+                }
+            </div>
+        }
+        <div class="input-group input-group-sm" style="max-width: 260px;">
+            <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search"></i></span>
+            <input type="search" id="foRestaurantMenuSearch" class="form-control border-start-0" placeholder="Tìm nhanh trong thực đơn..." />
         </div>
-    }
+    </div>
+
+    <div id="foMenuSearchEmpty" class="alert alert-light border rounded-4 text-center py-4 d-none">
+        <i class="fas fa-search text-brand me-2"></i>Không tìm thấy món ăn nào khớp với từ khóa vừa nhập.
+    </div>
 
     <!-- Menu Items Grouped by Category -->
     @foreach (var category in Model.Categories)
@@ -100,29 +194,42 @@ else
         }
 
         <section id="cat-@category.Id" class="mb-5">
-            <h2 class="h4 fw-bold mb-3 pb-2 border-bottom">@category.Name</h2>
+            <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+                <h2 class="h4 fw-bold mb-0">@category.Name</h2>
+                <span class="badge bg-white text-muted border rounded-pill">@itemsInCategory.Count món</span>
+            </div>
             <div class="row row-cols-1 row-cols-md-2 g-3">
                 @foreach (var item in itemsInCategory)
                 {
-                    <div class="col">
-                        <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden">
+                    var itemImg = string.IsNullOrEmpty(item.ImageUrl) ? "/images/sarab/menu/1.jpg" : item.ImageUrl;
+                    var itemUrl = Url.Action("Details", "Food", new { id = item.Id });
+                    <div class="col fo-menu-item-col" data-search-text="@($"{item.Name} {item.Description} {category.Name}")">
+                        <div class="card h-100 border-0 shadow-sm rounded-4 fo-dish-card overflow-hidden">
                             <div class="row g-0 h-100">
-                                <div class="col-4">
-                                    @if (!string.IsNullOrEmpty(item.ImageUrl))
-                                    {
-                                        <img src="@item.ImageUrl" class="w-100 h-100 object-fit-cover" style="min-height: 130px;" alt="@item.Name" />
-                                    }
-                                    else
-                                    {
-                                        <div class="w-100 h-100 bg-secondary-subtle d-flex align-items-center justify-content-center text-muted small text-center p-2" style="min-height: 130px;">
-                                            @item.Name
-                                        </div>
-                                    }
+                                <div class="col-4 fo-card-media">
+                                    <a href="@itemUrl" class="d-block h-100">
+                                        <img src="@itemImg" class="w-100 h-100 object-fit-cover" style="min-height: 145px;" alt="@item.Name" />
+                                    </a>
+                                    <button type="button"
+                                            class="fo-fav-btn position-absolute top-0 start-0 m-2"
+                                            style="width: 32px; height: 32px; font-size: 0.8rem;"
+                                            data-fav-key="food-@item.Id"
+                                            data-fav-type="food"
+                                            data-fav-name="@item.Name"
+                                            data-fav-sub="@item.Price.ToString("N0") đ"
+                                            data-fav-img="@itemImg"
+                                            data-fav-url="@itemUrl"
+                                            title="Yêu thích"
+                                            aria-label="Yêu thích @item.Name">
+                                        <i class="far fa-heart"></i>
+                                    </button>
                                 </div>
                                 <div class="col-8">
                                     <div class="card-body d-flex flex-column h-100 p-3">
                                         <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                            <h3 class="h6 fw-bold mb-0">@item.Name</h3>
+                                            <h3 class="h6 fw-bold mb-0">
+                                                <a href="@itemUrl" class="text-decoration-none text-dark">@item.Name</a>
+                                            </h3>
                                             @if (!item.IsAvailable)
                                             {
                                                 <span class="badge bg-secondary flex-shrink-0">Hết món</span>
@@ -137,36 +244,42 @@ else
                                         @if (item.Options.Any(o => o.IsAvailable))
                                         {
                                             <div class="small text-muted mb-2">
+                                                <i class="fas fa-sliders-h text-brand me-1"></i>
                                                 <span class="fw-semibold">Tùy chọn:</span>
-                                                @string.Join(", ", item.Options.Where(o => o.IsAvailable).Select(o =>
-                                                    o.AdditionalPrice > 0
-                                                        ? $"{o.Name} (+{o.AdditionalPrice:N0} đ)"
-                                                        : o.Name))
+                                                @string.Join(", ", item.Options.Where(o => o.IsAvailable).Take(2).Select(o =>
+                                                    o.AdditionalPrice > 0 ? $"{o.Name} (+{o.AdditionalPrice:N0}đ)" : o.Name))
                                             </div>
                                         }
 
-                                        <div class="mt-auto d-flex justify-content-between align-items-center pt-2">
-                                            <span class="text-brand fw-bold">@item.Price.ToString("N0") đ</span>
-                                            @if (item.IsAvailable && restaurant.IsOpen)
-                                            {
-                                                if (item.Options.Any(o => o.IsAvailable))
+                                        <div class="mt-auto d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2">
+                                            <span class="text-brand fw-bold fs-6">@item.Price.ToString("N0") đ</span>
+                                            <div class="d-flex align-items-center gap-1">
+                                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 fo-quick-view-btn"
+                                                        data-food-id="@item.Id" title="Xem nhanh món ăn" aria-label="Xem nhanh @item.Name">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                                @if (item.IsAvailable && restaurant.IsOpen)
                                                 {
-                                                    @* Món có tùy chọn: mở hộp thoại chọn tùy chọn / số lượng / ghi chú *@
-                                                    <button type="button" class="btn btn-sm btn-brand"
-                                                            data-bs-toggle="modal" data-bs-target="#addItemModal-@item.Id">
-                                                        Thêm vào giỏ
-                                                    </button>
+                                                    if (item.Options.Any(o => o.IsAvailable))
+                                                    {
+                                                        <button type="button" class="btn btn-sm btn-brand rounded-pill px-3 fo-quick-view-btn"
+                                                                data-food-id="@item.Id">
+                                                            <i class="fas fa-plus me-1"></i>Thêm
+                                                        </button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <form asp-controller="Cart" asp-action="Add" method="post" class="fo-ajax-cart-form d-inline">
+                                                            <input type="hidden" name="MenuItemId" value="@item.Id" />
+                                                            <input type="hidden" name="Quantity" value="1" />
+                                                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                            <button type="submit" class="btn btn-sm btn-brand rounded-pill px-3">
+                                                                <i class="fas fa-plus me-1"></i>Thêm
+                                                            </button>
+                                                        </form>
+                                                    }
                                                 }
-                                                else
-                                                {
-                                                    <form asp-controller="Cart" asp-action="Add" method="post">
-                                                        <input type="hidden" name="MenuItemId" value="@item.Id" />
-                                                        <input type="hidden" name="Quantity" value="1" />
-                                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                                        <button type="submit" class="btn btn-sm btn-brand">Thêm vào giỏ</button>
-                                                    </form>
-                                                }
-                                            }
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -176,61 +289,5 @@ else
                 }
             </div>
         </section>
-    }
-}
-
-<!-- Hộp thoại thêm món có tùy chọn (đặt ngoài card để không bị ảnh hưởng bởi overflow) -->
-@if (restaurant.IsOpen)
-{
-    foreach (var item in Model.MenuItems.Where(m => m.IsAvailable && m.Options.Any(o => o.IsAvailable)))
-    {
-        <div class="modal fade" id="addItemModal-@item.Id" tabindex="-1" aria-labelledby="addItemModalLabel-@item.Id" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <form class="modal-content rounded-4 border-0" asp-controller="Cart" asp-action="Add" method="post">
-                    <input type="hidden" name="MenuItemId" value="@item.Id" />
-                    <input type="hidden" name="returnUrl" value="@returnUrl" />
-
-                    <div class="modal-header">
-                        <div>
-                            <h2 class="modal-title h5 fw-bold" id="addItemModalLabel-@item.Id">@item.Name</h2>
-                            <div class="text-brand fw-semibold">@item.Price.ToString("N0") đ</div>
-                        </div>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
-                    </div>
-
-                    <div class="modal-body">
-                        <fieldset class="mb-3">
-                            <legend class="fs-6 fw-semibold">Tùy chọn</legend>
-                            @foreach (var option in item.Options.Where(o => o.IsAvailable))
-                            {
-                                <div class="form-check d-flex justify-content-between">
-                                    <span>
-                                        <input class="form-check-input" type="checkbox" name="OptionIds" value="@option.Id" id="opt-@item.Id-@option.Id" />
-                                        <label class="form-check-label" for="opt-@item.Id-@option.Id">@option.Name</label>
-                                    </span>
-                                    <span class="small text-muted">@(option.AdditionalPrice > 0 ? $"+{option.AdditionalPrice:N0} đ" : "Miễn phí")</span>
-                                </div>
-                            }
-                        </fieldset>
-
-                        <div class="row g-3">
-                            <div class="col-4">
-                                <label class="form-label fw-semibold" for="qty-@item.Id">Số lượng</label>
-                                <input class="form-control" type="number" name="Quantity" id="qty-@item.Id" value="1" min="1" max="@ShoppingCart.MaxQuantityPerLine" required />
-                            </div>
-                            <div class="col-8">
-                                <label class="form-label fw-semibold" for="note-@item.Id">Ghi chú</label>
-                                <input class="form-control" type="text" name="Note" id="note-@item.Id" maxlength="300" placeholder="Ví dụ: không hành" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
-                        <button type="submit" class="btn btn-brand px-4">Thêm vào giỏ</button>
-                    </div>
-                </form>
-            </div>
-        </div>
     }
 }

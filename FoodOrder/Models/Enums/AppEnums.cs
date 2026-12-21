@@ -39,3 +39,20 @@ public enum VoucherDiscountType
     [Display(Name = "Giảm số tiền cố định")] FixedAmount = 0,
     [Display(Name = "Giảm theo phần trăm")] Percentage = 1
 }
+
+
+public enum FoodApprovalStatus
+{
+    [Display(Name = "Chờ duyệt")] Pending = 0,
+    [Display(Name = "Đã duyệt")] Approved = 1,
+    [Display(Name = "Từ chối")] Rejected = 2
+}
+
+
+public enum VerificationStatus
+{
+    [Display(Name = "Chưa xác minh")] Unverified = 0,
+    [Display(Name = "Chờ duyệt")] Pending = 1,
+    [Display(Name = "Đã xác minh")] Verified = 2,
+    [Display(Name = "Từ chối")] Rejected = 3
+}

@@ -1,3 +1,5 @@
+using FoodOrder.Models.Enums;
+
 namespace FoodOrder.Models.Entities;
 
 public class MenuItem
@@ -10,6 +12,15 @@ public class MenuItem
     public decimal Price { get; set; }
     public string? ImageUrl { get; set; }
     public bool IsAvailable { get; set; } = true;
+    public FoodApprovalStatus ApprovalStatus { get; set; } = FoodApprovalStatus.Approved;
+    public string? ApprovedBy { get; set; }
+    public DateTime? ApprovedAt { get; set; }
+    public string? RejectionReason { get; set; }
+    public DateTime? RejectedAt { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public string? ReviewedByAdminId { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public bool IsDeleted { get; set; } = false;
     public double AverageRating { get; set; } = 0;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

@@ -1,0 +1,58 @@
+@{
+    ViewData["Title"] = "Quy trình đăng ký bán hàng & kiểm định";
+}
+
+<div class="py-3">
+    <div class="text-center mb-5">
+        <span class="badge rounded-pill px-3 py-2 mb-2" style="background-color: var(--fo-brand-soft); color: var(--fo-brand);">
+            Dành cho Đối tác Nhà hàng
+        </span>
+        <h1 class="h2 fw-bold mb-2">@ViewData["Title"]</h1>
+        <p class="text-muted mx-auto" style="max-width: 640px;">
+            Quy trình chuẩn 5 bước giúp nhà hàng của bạn nhanh chóng mở bán an toàn, minh bạch và đạt huy hiệu "Quán đã qua kiểm định" trên FoodOrder.
+        </p>
+    </div>
+
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-5 g-3 mb-5">
+        <div class="col">
+            <div class="card h-100 border-0 shadow-sm p-3">
+                <div class="fw-bold text-brand mb-1">Bước 1</div>
+                <h2 class="h6 fw-bold">Chuẩn bị hồ sơ</h2>
+                <p class="small text-muted mb-0">Đăng ký tài khoản Chủ quán và hoàn thiện thông tin nhà hàng.</p>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card h-100 border-0 shadow-sm p-3">
+                <div class="fw-bold text-brand mb-1">Bước 2</div>
+                <h2 class="h6 fw-bold">Nộp chứng nhận VSATTP</h2>
+                <p class="small text-muted mb-0">Tải lên giấy phép kinh doanh &amp; chứng nhận vệ sinh an toàn thực phẩm.</p>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card h-100 border-0 shadow-sm p-3">
+                <div class="fw-bold text-brand mb-1">Bước 3</div>
+                <h2 class="h6 fw-bold">Đăng ký danh sách món</h2>
+                <p class="small text-muted mb-0">Thêm từng món hoặc đăng ký hàng loạt món ăn kèm giá và mô tả.</p>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card h-100 border-0 shadow-sm p-3">
+                <div class="fw-bold text-brand mb-1">Bước 4</div>
+                <h2 class="h6 fw-bold">Admin xét duyệt</h2>
+                <p class="small text-muted mb-0">Quản trị viên kiểm tra hồ sơ kiểm định và duyệt thực đơn hợp lệ.</p>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card h-100 border-0 shadow-sm p-3">
+                <div class="fw-bold text-success mb-1">Bước 5</div>
+                <h2 class="h6 fw-bold">Mở bán công khai</h2>
+                <p class="small text-muted mb-0">Quán nhận huy hiệu kiểm định và bắt đầu tiếp nhận đơn hàng.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center">
+        <a asp-area="" asp-controller="Account" asp-action="Register" class="btn btn-brand px-4 me-2">Đăng ký đối tác ngay</a>
+        <a asp-area="" asp-controller="Restaurant" asp-action="Verified" class="btn btn-outline-dark px-4">Xem quán đã kiểm định</a>
+    </div>
+</div>

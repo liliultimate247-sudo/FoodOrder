@@ -1,0 +1,86 @@
+@model FoodOrder.Models.Inputs.CertificationInput
+@{
+    ViewData["Title"] = "Chứng nhận kiểm định quán";
+    ViewData["OwnerTab"] = "cert";
+    var latest = ViewData["LatestCertification"] as FoodOrder.Models.Entities.RestaurantCertification;
+}
+
+<partial name="_OwnerNav" />
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 fw-bold mb-3">@ViewData["Title"]</h1>
+                <form asp-action="Certification" method="post" enctype="multipart/form-data">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="BusinessLicenseNumber" class="form-label"></label>
+                        <input asp-for="BusinessLicenseNumber" class="form-control" />
+                        <span asp-validation-for="BusinessLicenseNumber" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="FoodSafetyCertNumber" class="form-label"></label>
+                        <input asp-for="FoodSafetyCertNumber" class="form-control" />
+                        <span asp-validation-for="FoodSafetyCertNumber" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="IssuedDate" class="form-label"></label>
+                            <input asp-for="IssuedDate" class="form-control" />
+                            <span asp-validation-for="IssuedDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ExpiryDate" class="form-label"></label>
+                            <input asp-for="ExpiryDate" class="form-control" />
+                            <span asp-validation-for="ExpiryDate" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="DocumentFile" class="form-label"></label>
+                        <input asp-for="DocumentFile" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" />
+                        @if (!string.IsNullOrEmpty(Model.CurrentDocumentUrl))
+                        {
+                            <div class="small mt-1">
+                                Tài liệu hiện tại: <a href="@Model.CurrentDocumentUrl" target="_blank">Xem file</a>
+                            </div>
+                        }
+                    </div>
+
+                    <button type="submit" class="btn btn-brand px-4">Gửi hồ sơ kiểm định</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold mb-3">Trạng thái hồ sơ hiện tại</h2>
+                @if (latest == null)
+                {
+                    <p class="text-muted small mb-0">Quán chưa nộp hồ sơ chứng nhận kiểm định.</p>
+                }
+                else
+                {
+                    <div class="mb-2">
+                        <span class="small text-muted me-2">Trạng thái:</span>
+                        <partial name="_ApprovalStatusBadge" model="latest.Status" />
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(latest.AdminNote))
+                    {
+                        <div class="small text-muted"><strong>Ghi chú từ Admin:</strong> @latest.AdminNote</div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,128 +1,336 @@
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    string NavActive(string ctrl, string? act = null) =>
+        string.Equals(currentController, ctrl, StringComparison.OrdinalIgnoreCase) &&
+        (act == null || string.Equals(currentAction, act, StringComparison.OrdinalIgnoreCase))
+            ? "active"
+            : "";
+    var isFullWidth = ViewData["FullWidth"] as bool? == true;
+    var currentReturnUrl = Context.Request.Path + Context.Request.QueryString;
+}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - FoodOrder</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Dancing+Script:wght@700&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet" />
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/sarab/css/all.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/sarab/css/aos.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/FoodOrder.styles.css" asp-append-version="true" />
 </head>
-<body class="d-flex flex-column min-vh-100 bg-light">
-    <header class="sticky-top">
-        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm py-2">
+<body class="d-flex flex-column min-vh-100">
+    <!-- Sarab Top Bar -->
+    <div id="topbar">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="top-contact d-flex flex-wrap">
+                    <span><i class="fas fa-phone-alt"></i>1900 1234</span>
+                    <span><i class="fas fa-envelope"></i>support@foodorder.local</span>
+                    <span><i class="fas fa-map-marker-alt"></i>TP. Hồ Chí Minh</span>
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <a asp-area="" asp-controller="Home" asp-action="Index" asp-route-isOpen="true" class="ttag text-decoration-none">
+                        <i class="fas fa-fire me-1"></i>Giao nhanh nóng hổi hôm nay!
+                    </a>
+                    <div class="tsoc d-none d-sm-inline-flex">
+                        <a asp-area="" asp-controller="Home" asp-action="Index" aria-label="Trang chủ"><i class="fab fa-facebook-f"></i></a>
+                        <a asp-area="" asp-controller="Restaurant" asp-action="Verified" aria-label="Quán kiểm định"><i class="fab fa-instagram"></i></a>
+                        <a asp-area="" asp-controller="Home" asp-action="PartnerProcess" aria-label="Đối tác"><i class="fab fa-tiktok"></i></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sarab Sticky White Navbar (stays below #topbar at top, sticks to top:0 on scroll) -->
+    <header class="fo-sticky-header">
+        <nav class="navbar navbar-expand-lg" id="nav">
+            <div id="foScrollProgress" class="fo-scroll-progress" aria-hidden="true"></div>
             <div class="container">
-                <a class="navbar-brand fw-bold d-flex align-items-center gap-2 text-brand" asp-area="" asp-controller="Home" asp-action="Index">
-                    <span class="brand-badge">FO</span>
-                    <span>FoodOrder</span>
+                <a class="navbar-brand text-decoration-none" asp-area="" asp-controller="Home" asp-action="Index">
+                    <div class="blogo">
+                        <div class="bico"><i class="fas fa-utensils"></i></div>
+                        <div>
+                            <div class="bname">Food<span>Order</span></div>
+                            <div class="bsub">Đặt Đồ Ăn &amp; Giao Nhanh</div>
+                        </div>
+                    </div>
                 </a>
 
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
                         aria-controls="mainNavbar" aria-expanded="false" aria-label="Mở menu điều hướng">
-                    <span class="navbar-toggler-icon"></span>
+                    <i class="fas fa-bars" style="color: var(--primary); font-size: 1.35rem;"></i>
                 </button>
 
                 <div class="collapse navbar-collapse" id="mainNavbar">
-                    <form class="d-flex my-2 my-lg-0 mx-lg-auto navbar-search" asp-controller="Home" asp-action="Index" method="get" role="search">
-                        <div class="input-group">
-                            <input class="form-control" type="search" name="searchTerm" placeholder="Tìm nhà hàng, món ăn..." aria-label="Tìm nhà hàng hoặc món ăn" />
-                            <button class="btn btn-brand" type="submit">Tìm</button>
-                        </div>
-                    </form>
-
-                    <ul class="navbar-nav ms-lg-3 align-items-lg-center gap-lg-1">
+                    <ul class="navbar-nav mx-auto align-items-lg-center gap-lg-1">
                         <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+                            <a class="nav-link @NavActive("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
-
-                        @* Giỏ hàng (Session) hiển thị cho khách vãng lai và Khách hàng đã đăng nhập *@
-                        @if (User.Identity?.IsAuthenticated != true || User.IsInRole("Customer"))
-                        {
-                            <vc:cart-summary />
-                        }
+                        <li class="nav-item">
+                            <a class="nav-link text-nowrap @NavActive("Restaurant", "Verified")" asp-area="" asp-controller="Restaurant" asp-action="Verified">Quán kiểm định</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-nowrap @NavActive("Home", "PartnerProcess")" asp-area="" asp-controller="Home" asp-action="PartnerProcess">Quy trình đối tác</a>
+                        </li>
 
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             if (User.IsInRole("Customer"))
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link text-nowrap" asp-area="" asp-controller="CustomerOrder" asp-action="Index">Đơn hàng của tôi</a>
+                                    <a class="nav-link text-nowrap @NavActive("CustomerOrder")" asp-area="" asp-controller="CustomerOrder" asp-action="Index">Đơn hàng của tôi</a>
                                 </li>
                             }
-
                             if (User.IsInRole("RestaurantOwner"))
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link text-nowrap" asp-area="" asp-controller="Owner" asp-action="Index">Quản lý nhà hàng</a>
+                                    <a class="nav-link text-nowrap @NavActive("Owner")" asp-area="" asp-controller="Owner" asp-action="Index">Quản lý nhà hàng</a>
                                 </li>
                             }
-
                             if (User.IsInRole("Driver"))
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link" asp-area="" asp-controller="Driver" asp-action="Index">Đơn giao hàng</a>
+                                    <a class="nav-link text-nowrap @NavActive("Driver")" asp-area="" asp-controller="Driver" asp-action="Index">Đơn giao hàng</a>
                                 </li>
                             }
-
                             if (User.IsInRole("Admin"))
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link" href="#" title="Chờ tích hợp route Admin">Quản trị hệ thống</a>
+                                    <a class="nav-link text-nowrap" asp-area="Admin" asp-controller="Admin" asp-action="Dashboard">Quản trị hệ thống</a>
                                 </li>
                             }
+                        }
+                    </ul>
 
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle fw-semibold text-dark" href="#" id="userMenuDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                    @User.Identity.Name
-                                </a>
-                                <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="userMenuDropdown">
-                                    <li><a class="dropdown-item" href="#" title="Chờ tích hợp route Profile">Hồ sơ cá nhân</a></li>
-                                    <li><hr class="dropdown-divider" /></li>
-                                    <li>
-                                        <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
-                                            <button type="submit" class="dropdown-item text-danger">Đăng xuất</button>
-                                        </form>
-                                    </li>
-                                </ul>
-                            </li>
+                    <div class="d-flex align-items-center gap-2 mt-2 mt-lg-0">
+                        <button type="button" id="navSearchBtn" title="Tìm kiếm món ăn, nhà hàng (Phím /)" aria-label="Tìm kiếm">
+                            <i class="fas fa-search"></i>
+                        </button>
+
+                        <button type="button" id="navFavBtn" class="nav-icon-btn position-relative"
+                                data-bs-toggle="offcanvas" data-bs-target="#foFavDrawer" aria-controls="foFavDrawer"
+                                title="Danh sách yêu thích" aria-label="Danh sách yêu thích">
+                            <i class="far fa-heart"></i>
+                            <span id="navFavBadge" class="fo-cart-badge d-none">0</span>
+                        </button>
+
+                        @if (User.Identity?.IsAuthenticated != true || User.IsInRole("Customer"))
+                        {
+                            <ul class="navbar-nav">
+                                <vc:cart-summary />
+                            </ul>
+                        }
+
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <a class="nav-icon-btn"
+                               asp-area="" asp-controller="Account" asp-action="Manage"
+                               title="Hồ sơ cá nhân (@User.Identity.Name)" aria-label="Hồ sơ cá nhân">
+                                <i class="fas fa-user"></i>
+                            </a>
+                            <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                <button type="submit" class="nav-icon-btn" title="Đăng xuất" aria-label="Đăng xuất">
+                                    <i class="fas fa-sign-out-alt"></i>
+                                </button>
+                            </form>
                         }
                         else
                         {
-                            <li class="nav-item">
-                                <a class="nav-link text-nowrap" asp-area="" asp-controller="Account" asp-action="Login">Đăng nhập</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="btn btn-brand btn-sm ms-lg-1 mt-2 mt-lg-0 px-3" href="#" title="Chờ tích hợp route Register">Đăng ký</a>
-                            </li>
+                            <a class="btn btn-sm btn-outline-brand rounded-pill px-3" asp-area="" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                            <a class="nav-cta" asp-area="" asp-controller="Account" asp-action="Register"><i class="fas fa-user-plus me-1"></i>Đăng ký</a>
                         }
-                    </ul>
+                    </div>
                 </div>
             </div>
         </nav>
     </header>
 
-    <div class="container flex-grow-1 py-4">
-        <main role="main">
-            <partial name="_StatusMessage" />
-            @RenderBody()
-        </main>
+    <!-- Sarab Search Overlay Popup -->
+    <div id="searchOv" role="dialog" aria-modal="true" aria-label="Tìm kiếm nhà hàng và món ăn">
+        <button type="button" class="sovclose" id="searchClose" aria-label="Đóng tìm kiếm"><i class="fas fa-times"></i></button>
+        <div class="sovbox">
+            <h4>Hôm nay bạn muốn ăn gì?</h4>
+            <form asp-area="" asp-controller="Home" asp-action="Index" method="get" class="sovinput">
+                <input type="search" id="searchInput" name="searchTerm" placeholder="Tìm nhà hàng, cơm tấm, phở, trà sữa..." autocomplete="off" />
+                <button type="submit" aria-label="Tìm kiếm"><i class="fas fa-search"></i></button>
+            </form>
+            <div class="sovtrend">
+                <p><i class="fas fa-fire me-1" style="color: var(--secondary);"></i>Tìm kiếm phổ biến</p>
+                <a class="ttag" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Món Việt">Món Việt</a>
+                <a class="ttag" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Cơm văn phòng">Cơm văn phòng</a>
+                <a class="ttag" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Bún - Phở">Bún - Phở</a>
+                <a class="ttag" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Trà sữa">Trà sữa</a>
+                <a class="ttag" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Đồ ăn nhanh">Đồ ăn nhanh</a>
+            </div>
+        </div>
     </div>
 
-    <footer class="bg-white border-top py-3 mt-auto text-muted">
-        <div class="container d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small">
-            <div>
-                &copy; 2026 <strong class="text-brand">FoodOrder</strong> - Đặt đồ ăn trực tuyến nhanh chóng.
+    <!-- Favorites Offcanvas Drawer (Real Working LocalStorage Favorites) -->
+    <div class="offcanvas offcanvas-end fo-fav-drawer" tabindex="-1" id="foFavDrawer" aria-labelledby="foFavDrawerLabel">
+        <div class="offcanvas-header border-bottom">
+            <h5 class="offcanvas-title fw-bold d-flex align-items-center gap-2" id="foFavDrawerLabel">
+                <i class="fas fa-heart text-brand"></i>Yêu thích của bạn
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Đóng"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column">
+            <div id="foFavList" class="vstack gap-3 flex-grow-1"></div>
+            <div class="pt-3 border-top mt-3 d-flex justify-content-between align-items-center">
+                <span class="small text-muted" id="foFavCountLabel">0 mục đã lưu</span>
+                <button type="button" id="foFavClearBtn" class="btn btn-sm btn-outline-secondary rounded-pill d-none">Xóa tất cả</button>
             </div>
-            <div class="d-flex gap-3">
-                <a class="text-decoration-none text-muted" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
-                <a class="text-decoration-none text-muted" asp-area="" asp-controller="Home" asp-action="Privacy">Chính sách</a>
+        </div>
+    </div>
+
+    <!-- Premium Dish Quick-View Modal (Real API + AJAX Add-to-Cart) -->
+    <div class="modal fade" id="foQuickViewModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 rounded-4 overflow-hidden shadow-lg fo-qv-box">
+                <button type="button" class="fo-qv-close" data-bs-dismiss="modal" aria-label="Đóng"><i class="fas fa-times"></i></button>
+                <div id="foQvLoading" class="p-5 text-center">
+                    <div class="spinner-border text-brand mb-2" role="status"></div>
+                    <div class="small text-muted">Đang tải thông tin món ăn...</div>
+                </div>
+                <div id="foQvContent" class="row g-0 d-none">
+                    <div class="col-md-5 fo-qv-media">
+                        <img id="foQvImg" src="" alt="" />
+                        <span id="foQvStatusBadge" class="badge rounded-pill position-absolute top-0 start-0 m-3"></span>
+                    </div>
+                    <div class="col-md-7 p-4 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <span id="foQvCategory" class="small fw-bold text-uppercase" style="color: var(--secondary-dark); letter-spacing: 0.08em;"></span>
+                            <span id="foQvRating" class="badge rounded-pill" style="background: rgba(246,166,35,0.18); color: #b56c00;"></span>
+                        </div>
+                        <h3 id="foQvTitle" class="h4 fw-bold mb-1"></h3>
+                        <div id="foQvRestaurant" class="small text-muted mb-2"></div>
+                        <div id="foQvPrice" class="fs-4 fw-bold text-brand mb-2"></div>
+                        <p id="foQvDesc" class="small text-muted mb-3"></p>
+
+                        <form id="foQvForm" asp-area="" asp-controller="Cart" asp-action="Add" method="post" class="fo-ajax-cart-form mt-auto">
+                            <input type="hidden" name="MenuItemId" id="foQvMenuItemId" value="" />
+                            <input type="hidden" name="returnUrl" value="@currentReturnUrl" />
+
+                            <div id="foQvOptionsWrap" class="mb-3 d-none">
+                                <div class="small fw-semibold text-muted mb-2">Tùy chọn thêm</div>
+                                <div id="foQvOptionsList" class="vstack gap-2"></div>
+                            </div>
+
+                            <div class="row g-2 align-items-center mb-3">
+                                <div class="col-5">
+                                    <div class="fo-qty-stepper">
+                                        <button type="button" id="foQvMinus" aria-label="Giảm">−</button>
+                                        <input type="number" id="foQvQty" name="Quantity" value="1" min="1" max="99" readonly />
+                                        <button type="button" id="foQvPlus" aria-label="Tăng">+</button>
+                                    </div>
+                                </div>
+                                <div class="col-7">
+                                    <input type="text" name="Note" id="foQvNote" maxlength="250" class="form-control form-control-sm rounded-pill px-3" placeholder="Ghi chú (ít cay, không hành...)" />
+                                </div>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button type="submit" id="foQvSubmitBtn" class="btn btn-brand rounded-pill flex-grow-1 py-2 d-flex justify-content-between align-items-center px-4">
+                                    <span><i class="fas fa-shopping-bag me-2"></i>Thêm vào giỏ</span>
+                                    <span id="foQvTotalBtn" class="fw-bold"></span>
+                                </button>
+                                <a id="foQvDetailsLink" href="#" class="btn btn-outline-secondary rounded-pill px-3" title="Xem trang chi tiết món">
+                                    <i class="fas fa-external-link-alt"></i>
+                                </a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Interactive Toast Stack -->
+    <div id="foLiveToastContainer" class="fo-toast-stack" aria-live="polite" aria-atomic="true"></div>
+    <partial name="_ToastNotification" />
+
+    @if (isFullWidth)
+    {
+        <main role="main" class="flex-grow-1 fo-page-enter">
+            <div class="container">
+                <partial name="_StatusMessage" />
+            </div>
+            @RenderBody()
+        </main>
+    }
+    else
+    {
+        <div class="container flex-grow-1 py-4">
+            <main role="main" class="fo-page-enter">
+                <partial name="_StatusMessage" />
+                @RenderBody()
+            </main>
+        </div>
+    }
+
+    <!-- Sarab Dark Footer -->
+    <footer class="fo-footer fo-footer-dark py-5 mt-auto">
+        <div class="container">
+            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
+                <div class="col">
+                    <div class="blogo mb-3">
+                        <div class="bico"><i class="fas fa-utensils"></i></div>
+                        <div>
+                            <div class="bname text-white">Food<span>Order</span></div>
+                            <div class="bsub">Đặt Đồ Ăn &amp; Giao Nhanh</div>
+                        </div>
+                    </div>
+                    <p class="small text-white-50 mb-3">
+                        Nền tảng kết nối thực khách, nhà hàng địa phương và đội ngũ tài xế giao hàng nhanh chóng, minh bạch.
+                    </p>
+                    <div class="small text-white-50">&copy; 2026 FoodOrder Platform</div>
+                </div>
+                <div class="col">
+                    <h6 class="fo-footer-title">Khám phá ẩm thực</h6>
+                    <ul class="fo-footer-list">
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Món Việt">Món Việt</a></li>
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Cơm văn phòng">Cơm văn phòng</a></li>
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Bún - Phở">Bún - Phở</a></li>
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Trà sữa">Trà sữa &amp; Đồ uống</a></li>
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Restaurant" asp-action="Verified">Quán đạt kiểm định</a></li>
+                    </ul>
+                </div>
+                <div class="col">
+                    <h6 class="fo-footer-title">Dành cho khách hàng</h6>
+                    <ul class="fo-footer-list">
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Index" asp-route-isOpen="true">Nhà hàng đang mở cửa</a></li>
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Cart" asp-action="Index">Giỏ hàng của bạn</a></li>
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="CustomerOrder" asp-action="Index">Lịch sử đơn hàng</a></li>
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a></li>
+                    </ul>
+                </div>
+                <div class="col">
+                    <h6 class="fo-footer-title">Dành cho đối tác</h6>
+                    <ul class="fo-footer-list mb-3">
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="PartnerProcess">Quy trình hợp tác</a></li>
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Account" asp-action="Register">Đăng ký Nhà hàng / Tài xế</a></li>
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Owner" asp-action="Index">Kênh Chủ quán</a></li>
+                        <li><a class="fo-footer-link" asp-area="" asp-controller="Driver" asp-action="Index">Kênh Tài xế</a></li>
+                    </ul>
+                    <div class="d-flex flex-wrap gap-2">
+                        <span class="fo-footer-app-badge"><i class="fab fa-google-play text-warning"></i>Google Play</span>
+                        <span class="fo-footer-app-badge"><i class="fab fa-apple text-warning"></i>App Store</span>
+                    </div>
+                </div>
             </div>
         </div>
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/sarab/js/aos.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

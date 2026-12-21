@@ -1,0 +1,182 @@
+@model AdminUserDetailsViewModel
+@{
+    ViewData["Title"] = "Chi tiết người dùng";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h4 mb-0">@ViewData["Title"]</h2>
+    <a asp-action="Users" class="btn btn-sm btn-outline-secondary">Quay lại danh sách</a>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+            @if (!string.IsNullOrEmpty(Model.AvatarUrl))
+            {
+                <img src="@Model.AvatarUrl" alt="@Model.FullName" class="rounded-circle object-fit-cover border" style="width: 72px; height: 72px;" />
+            }
+            else
+            {
+                <div class="rounded-circle bg-dark text-warning d-flex align-items-center justify-content-center fw-bold fs-3" style="width: 72px; height: 72px;">
+                    @(string.IsNullOrEmpty(Model.FullName) ? "U" : Model.FullName.Substring(0, 1).ToUpper())
+                </div>
+            }
+            <div>
+                <h3 class="h5 fw-bold mb-1">@Model.FullName</h3>
+                <div class="small text-muted">@Model.Email</div>
+            </div>
+        </div>
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Họ tên</dt>
+            <dd class="col-sm-9">@Model.FullName</dd>
+
+            <dt class="col-sm-3">Email</dt>
+            <dd class="col-sm-9">@Model.Email</dd>
+
+            <dt class="col-sm-3">Số điện thoại</dt>
+            <dd class="col-sm-9">@(Model.PhoneNumber ?? "-")</dd>
+
+            <dt class="col-sm-3">Địa chỉ</dt>
+            <dd class="col-sm-9">@(Model.Address ?? "-")</dd>
+
+            <dt class="col-sm-3">Vai trò</dt>
+            <dd class="col-sm-9">@(string.IsNullOrEmpty(Model.Roles) ? "Chưa có" : Model.Roles)</dd>
+
+            <dt class="col-sm-3">Trạng thái</dt>
+            <dd class="col-sm-9">
+                @if (Model.IsLockedOut)
+                {
+                    <span class="badge bg-danger">Đã khóa</span>
+                }
+                else
+                {
+                    <span class="badge bg-success">Hoạt động</span>
+                }
+            </dd>
+
+            <dt class="col-sm-3">Ngày tạo</dt>
+            <dd class="col-sm-9">@Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+        </dl>
+    </div>
+</div>
+
+@if (Model.IsDriver)
+{
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h3 class="h5 mb-0">Hồ sơ Tài xế</h3>
+                @if (Model.DriverProfile != null && !Model.IsLockedOut)
+                {
+                    if (!Model.DriverProfile.IsApproved)
+                    {
+                        <form asp-action="ApproveDriver" asp-route-id="@Model.Id" method="post" class="d-inline">
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <button type="submit" class="btn btn-sm btn-success">Phê duyệt tài xế</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form asp-action="RevokeDriverApproval" asp-route-id="@Model.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Thu hồi quyền duyệt của tài xế @Model.FullName?');">
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <button type="submit" class="btn btn-sm btn-outline-warning text-dark">Thu hồi phê duyệt</button>
+                        </form>
+                    }
+                }
+            </div>
+            @if (Model.DriverProfile == null)
+            {
+                <div class="alert alert-secondary mb-0 small">
+                    Tài khoản này chưa nộp hồ sơ phương tiện (loại xe, biển số xe).
+                </div>
+            }
+            else
+            {
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Loại phương tiện</dt>
+                    <dd class="col-sm-9">@Model.DriverProfile.VehicleType</dd>
+
+                    <dt class="col-sm-3">Biển số xe</dt>
+                    <dd class="col-sm-9"><strong>@Model.DriverProfile.LicensePlate</strong></dd>
+
+                    <dt class="col-sm-3">Trạng thái duyệt</dt>
+                    <dd class="col-sm-9">
+                        @if (Model.DriverProfile.IsApproved)
+                        {
+                            <span class="badge bg-success">Đã phê duyệt</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                        }
+                    </dd>
+
+                    <dt class="col-sm-3">Trạng thái nhận đơn</dt>
+                    <dd class="col-sm-9">
+                        @if (Model.DriverProfile.IsAvailable)
+                        {
+                            <span class="badge bg-primary">Đang trực tuyến</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Đang ngoại tuyến</span>
+                        }
+                    </dd>
+
+                    <dt class="col-sm-3">Số dư ví thu nhập</dt>
+                    <dd class="col-sm-9 fw-semibold text-success">@Model.DriverProfile.WalletBalance.ToString("N0") đ</dd>
+
+                    <dt class="col-sm-3">Đơn đã giao</dt>
+                    <dd class="col-sm-9">@Model.DriverDeliveredCount đơn</dd>
+
+                    <dt class="col-sm-3">Đánh giá tài xế</dt>
+                    <dd class="col-sm-9">
+                        @if (Model.DriverReviewCount > 0)
+                        {
+                            <span class="fw-semibold text-warning-emphasis">@Model.DriverAverageRating.ToString("0.0") ★</span>
+                            <span class="text-muted small">(@Model.DriverReviewCount đánh giá)</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">Chưa có đánh giá</span>
+                        }
+                    </dd>
+                </dl>
+            }
+        </div>
+    </div>
+}
+
+@if (Model.Restaurants.Any())
+{
+    <h3 class="h5 mb-3">Nhà hàng sở hữu</h3>
+    <div class="card shadow-sm border-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Tên nhà hàng</th>
+                        <th>Địa chỉ</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Restaurants)
+                    {
+                        <tr>
+                            <td>@r.Name</td>
+                            <td>@r.Address</td>
+                            <td>@r.Status.GetDisplayName()</td>
+                            <td class="text-end">
+                                <a asp-action="RestaurantDetails" asp-route-id="@r.Id" class="btn btn-sm btn-outline-primary">Xem</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

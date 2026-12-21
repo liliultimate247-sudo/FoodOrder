@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FoodOrder.ViewComponents
 {
-    // Hiển thị link "Giỏ hàng" kèm số món trên thanh điều hướng: <vc:cart-summary />
+    public sealed record CartSummaryModel(int TotalQuantity, decimal SubTotal);
+
+    // Hiển thị nút Giỏ hàng kèm số lượng & tổng tiền trực tiếp trên thanh điều hướng
     public class CartSummaryViewComponent : ViewComponent
     {
         private readonly ICartService _cartService;
@@ -15,8 +17,8 @@ namespace FoodOrder.ViewComponents
 
         public IViewComponentResult Invoke()
         {
-            // Kết xuất Views/Shared/Components/CartSummary/Default.cshtml
-            return View(_cartService.GetCart().TotalQuantity);
+            var cart = _cartService.GetCart();
+            return View(new CartSummaryModel(cart.TotalQuantity, cart.SubTotal));
         }
     }
 }

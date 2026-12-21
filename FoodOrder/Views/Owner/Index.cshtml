@@ -17,25 +17,37 @@ else if (r.Status == RestaurantStatus.Suspended)
     <div class="alert alert-danger small">Quán đang bị <strong>tạm khóa</strong>. Vui lòng liên hệ quản trị viên.</div>
 }
 
-<div class="card border-0 shadow-sm rounded-4 mb-3">
-    <div class="card-body p-3 d-flex align-items-center gap-3">
-        @if (!string.IsNullOrEmpty(r.ImageUrl))
-        {
-            <img src="@r.ImageUrl" alt="@r.Name" class="restaurant-avatar" />
-        }
-        else
-        {
-            <div class="restaurant-avatar restaurant-avatar-placeholder">@r.Name.Substring(0, 1).ToUpper()</div>
-        }
-        <div class="flex-grow-1 min-w-0">
-            <h1 class="h5 fw-bold mb-0 text-truncate">@r.Name</h1>
-            <div class="small text-muted text-truncate">@r.CuisineType · @r.OpeningHours</div>
-            <span class="badge rounded-pill @(r.IsOpen ? "bg-success" : "bg-secondary") mt-1">@(r.IsOpen ? "Đang mở cửa" : "Tạm đóng")</span>
+<div class="bg-white border rounded-3 p-3 p-md-4 mb-3 d-flex flex-wrap align-items-center gap-3">
+    @if (!string.IsNullOrEmpty(r.ImageUrl))
+    {
+        <img src="@r.ImageUrl" alt="@r.Name" class="restaurant-avatar border" />
+    }
+    else
+    {
+        <div class="restaurant-avatar restaurant-avatar-placeholder fw-bold" style="background:#FFC629;color:#090909;">@r.Name.Substring(0, 1).ToUpper()</div>
+    }
+    <div class="flex-grow-1 min-w-0">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="h5 fw-bold mb-0 text-truncate text-dark">@r.Name</h1>
+            <span class="badge rounded-pill @(r.IsOpen ? "bg-success" : "bg-secondary")">@(r.IsOpen ? "Đang mở cửa" : "Tạm đóng")</span>
         </div>
-        <form asp-action="ToggleOpen" method="post" data-owner-form
-              data-confirm="@(r.IsOpen ? "Tạm đóng quán? Khách sẽ không thể đặt món." : "Mở cửa quán để nhận đơn?")">
-            <button type="submit" class="btn btn-touch @(r.IsOpen ? "btn-outline-secondary" : "btn-brand")">@(r.IsOpen ? "Tạm đóng" : "Mở cửa")</button>
-        </form>
+        <div class="small text-muted text-truncate">@r.CuisineType · @r.OpeningHours</div>
+    </div>
+    <form asp-action="ToggleOpen" method="post" data-owner-form
+          data-confirm="@(r.IsOpen ? "Tạm đóng quán? Khách sẽ không thể đặt món." : "Mở cửa quán để nhận đơn?")">
+        <button type="submit" class="btn btn-sm @(r.IsOpen ? "btn-outline-dark" : "btn-brand") px-3 py-2 fw-semibold">@(r.IsOpen ? "Tạm đóng quán" : "Mở cửa nhận đơn")</button>
+    </form>
+</div>
+
+<div class="bg-white border rounded-3 p-3 p-md-4 mb-3">
+    <h2 class="h6 fw-bold mb-3">Thống kê doanh thu &amp; đơn hàng theo tháng</h2>
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <canvas id="ownerRevenueChart" height="120"></canvas>
+        </div>
+        <div class="col-lg-5">
+            <canvas id="ownerOrdersChart" height="155"></canvas>
+        </div>
     </div>
 </div>
 
@@ -111,3 +123,64 @@ else if (r.Status == RestaurantStatus.Suspended)
         </div>
     }
 </section>
+
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        (function () {
+            const labels = @Html.Raw(ViewData["MonthLabels"] ?? "[]");
+            const counts = @Html.Raw(ViewData["MonthlyOrderCounts"] ?? "[]");
+            const revenues = @Html.Raw(ViewData["MonthlyRevenues"] ?? "[]");
+
+            const revCtx = document.getElementById('ownerRevenueChart');
+            if (revCtx) {
+                new Chart(revCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Doanh thu món (đ)',
+                            data: revenues,
+                            backgroundColor: '#FFC629',
+                            borderColor: '#090909',
+                            borderWidth: 1,
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        animation: { duration: 900, easing: 'easeOutQuart' },
+                        scales: { y: { beginAtZero: true } }
+                    }
+                });
+            }
+
+            const ordCtx = document.getElementById('ownerOrdersChart');
+            if (ordCtx) {
+                new Chart(ordCtx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Số đơn hàng',
+                            data: counts,
+                            borderColor: '#090909',
+                            backgroundColor: 'rgba(255, 198, 41, 0.25)',
+                            fill: true,
+                            tension: 0.35,
+                            pointBackgroundColor: '#FFC629',
+                            pointBorderColor: '#090909',
+                            pointRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        animation: { duration: 900, easing: 'easeOutQuart' },
+                        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                    }
+                });
+            }
+        })();
+    </script>
+}

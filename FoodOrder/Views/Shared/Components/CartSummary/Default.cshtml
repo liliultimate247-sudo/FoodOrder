@@ -1,11 +1,16 @@
-@model int
+@model FoodOrder.ViewComponents.CartSummaryModel
 
 <li class="nav-item">
-    <a class="nav-link d-flex align-items-center gap-1 text-nowrap" asp-area="" asp-controller="Cart" asp-action="Index">
-        Giỏ hàng
-        @if (Model > 0)
-        {
-            <span class="badge rounded-pill bg-brand">@Model</span>
-        }
+    <a id="navCartLink"
+       class="fo-cart-pill position-relative"
+       asp-area="" asp-controller="Cart" asp-action="Index"
+       title="Giỏ hàng của bạn" aria-label="Giỏ hàng">
+        <span class="fo-cart-icon-wrap">
+            <i class="fas fa-shopping-bag"></i>
+            <span id="navCartBadge"
+                  class="fo-cart-badge @(Model.TotalQuantity == 0 ? "d-none" : "")">@Model.TotalQuantity</span>
+        </span>
+        <span id="navCartTotal"
+              class="fo-cart-total @(Model.TotalQuantity == 0 ? "d-none" : "")">@Model.SubTotal.ToString("N0") đ</span>
     </a>
 </li>

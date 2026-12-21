@@ -21,6 +21,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<RestaurantCertification> RestaurantCertifications => Set<RestaurantCertification>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -86,8 +87,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             entity.HasKey(m => m.Id);
             entity.Property(m => m.Name).HasMaxLength(200).IsRequired();
             entity.Property(m => m.Description).HasMaxLength(1000);
-            entity.Property(m => m.Price).HasColumnType("decimal(18,2)");
+            entity.Property(m => m.Price).HasPrecision(18, 2);
             entity.Property(m => m.ImageUrl).HasMaxLength(500);
+            entity.Property(m => m.ApprovedBy).HasMaxLength(256);
+            entity.Property(m => m.ReviewedByAdminId).HasMaxLength(450);
+            entity.Property(m => m.RejectionReason).HasMaxLength(500);
 
             entity.HasOne(m => m.Restaurant)
                 .WithMany(r => r.MenuItems)
@@ -226,6 +230,27 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .WithMany(u => u.Notifications)
                 .HasForeignKey(n => n.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // RestaurantCertification
+        builder.Entity<RestaurantCertification>(entity =>
+        {
+            entity.HasKey(rc => rc.Id);
+            entity.Property(rc => rc.BusinessLicenseNumber).HasMaxLength(100).IsRequired();
+            entity.Property(rc => rc.FoodSafetyCertNumber).HasMaxLength(100).IsRequired();
+            entity.Property(rc => rc.DocumentUrl).HasMaxLength(500);
+            entity.Property(rc => rc.ReviewedByAdminId).HasMaxLength(450);
+            entity.Property(rc => rc.AdminNote).HasMaxLength(500);
+
+            entity.HasOne(rc => rc.Restaurant)
+                .WithMany(r => r.Certifications)
+                .HasForeignKey(rc => rc.RestaurantId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(rc => rc.ReviewedByAdmin)
+                .WithMany()
+                .HasForeignKey(rc => rc.ReviewedByAdminId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

@@ -1,0 +1,79 @@
+@model IEnumerable<RestaurantCertification>
+@{
+    ViewData["Title"] = "Kiểm định nhà hàng";
+    var selectedStatus = ViewData["SelectedStatus"] as VerificationStatus?;
+}
+
+<div class="fo-filter-bar">
+    <h2 class="h5 fw-bold mb-0">@ViewData["Title"]</h2>
+    <div class="fo-seg-group">
+        <a asp-action="RestaurantVerifications" class="fo-seg-btn @(selectedStatus == null ? "active" : "")">Tất cả</a>
+        @foreach (VerificationStatus st in Enum.GetValues(typeof(VerificationStatus)))
+        {
+            <a asp-action="RestaurantVerifications" asp-route-status="@st"
+               class="fo-seg-btn @(selectedStatus == st ? "active" : "")">@st.GetDisplayName()</a>
+        }
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Nhà hàng</th>
+                    <th>Số GPKD</th>
+                    <th>Số VSATTP</th>
+                    <th>Hạn dùng</th>
+                    <th>Tài liệu</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Chưa có hồ sơ kiểm định nào.</td></tr>
+                }
+                else
+                {
+                    @foreach (var cert in Model)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@cert.Restaurant.Name</td>
+                            <td>@cert.BusinessLicenseNumber</td>
+                            <td>@cert.FoodSafetyCertNumber</td>
+                            <td class="small text-muted">@cert.ExpiryDate.ToString("dd/MM/yyyy")</td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(cert.DocumentUrl))
+                                {
+                                    <a href="@cert.DocumentUrl" target="_blank" class="btn btn-sm btn-outline-secondary">Xem file</a>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">-</span>
+                                }
+                            </td>
+                            <td><partial name="_ApprovalStatusBadge" model="cert.Status" /></td>
+                            <td class="text-end">
+                                @if (cert.Status != VerificationStatus.Verified)
+                                {
+                                    <form asp-action="VerifyRestaurant" asp-route-id="@cert.Id" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-success">Xác minh</button>
+                                    </form>
+                                }
+                                @if (cert.Status != VerificationStatus.Rejected)
+                                {
+                                    <form asp-action="RejectRestaurantCertification" asp-route-id="@cert.Id" method="post" class="d-inline">
+                                        <input type="hidden" name="adminNote" value="Hồ sơ chưa đạt yêu cầu" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Từ chối</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

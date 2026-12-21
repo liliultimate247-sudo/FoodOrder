@@ -1,0 +1,56 @@
+@model MenuItem
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "Thêm món ăn" : "Chỉnh sửa món ăn";
+    var restaurantName = ViewData["RestaurantName"] as string ?? "";
+    var categories = ViewData["Categories"] as List<Category> ?? new List<Category>();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h4 fw-bold mb-0">@ViewData["Title"] - @restaurantName</h2>
+    <a asp-action="RestaurantDetails" asp-route-id="@Model.RestaurantId" class="btn btn-sm btn-outline-secondary">Quay lại nhà hàng</a>
+</div>
+
+<div class="card shadow-sm border-0 rounded-4">
+    <div class="card-body p-4">
+        <form asp-action="@(isNew ? "CreateMenuItem" : "EditMenuItem")" asp-route-id="@(isNew ? null : Model.Id)" method="post">
+            <input type="hidden" asp-for="RestaurantId" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="mb-3">
+                <label asp-for="CategoryId" class="form-label">Danh mục</label>
+                <select asp-for="CategoryId" class="form-select">
+                    @foreach (var c in categories)
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </select>
+                <span asp-validation-for="CategoryId" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Name" class="form-label">Tên món</label>
+                <input asp-for="Name" class="form-control" required />
+                <span asp-validation-for="Name" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Price" class="form-label">Giá bán (đ)</label>
+                <input asp-for="Price" type="number" min="0" step="1000" class="form-control" required />
+                <span asp-validation-for="Price" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Description" class="form-label">Mô tả</label>
+                <textarea asp-for="Description" class="form-control" rows="2"></textarea>
+            </div>
+
+            <div class="form-check mb-4">
+                <input asp-for="IsAvailable" class="form-check-input" />
+                <label asp-for="IsAvailable" class="form-check-label">Đang bán</label>
+            </div>
+
+            <button type="submit" class="btn btn-brand px-4">Lưu</button>
+        </form>
+    </div>
+</div>

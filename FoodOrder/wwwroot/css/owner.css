@@ -13,22 +13,25 @@
 .owner-nav .nav-link {
   white-space: nowrap;
   background-color: #ffffff;
-  border: 1px solid #e5e7eb;
+  border: 1px solid rgba(26, 26, 26, 0.1);
   border-radius: 999px;
-  padding: 0.45rem 1rem;
+  padding: 0.5rem 1.05rem;
   color: #374151;
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 0.875rem;
 }
 
 .owner-nav .nav-link:hover {
-  color: var(--fo-brand);
-  border-color: var(--fo-brand);
+  color: var(--primary);
+  border-color: var(--primary);
+  background-color: var(--cream);
 }
 
 .owner-nav .nav-link.active {
-  background-color: var(--fo-brand);
-  border-color: var(--fo-brand);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark)) !important;
+  border-color: var(--primary) !important;
+  color: #ffffff !important;
+  box-shadow: 0 5px 16px rgba(232, 40, 26, 0.26);
 }
 
 .owner-nav .nav-count {

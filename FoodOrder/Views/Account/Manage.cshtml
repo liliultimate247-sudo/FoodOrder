@@ -1,0 +1,94 @@
+@model FoodOrder.Models.ViewModels.ManageAccountViewModel
+@{
+    ViewData["Title"] = "Quản lý tài khoản";
+}
+
+<div class="row justify-content-center py-4">
+    <div class="col-12 col-md-8 col-lg-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <h2 class="h4 mb-3">@ViewData["Title"]</h2>
+
+                <partial name="_StatusMessage" />
+
+                <form asp-action="Manage" method="post" enctype="multipart/form-data">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                        @if (!string.IsNullOrEmpty(Model.CurrentAvatarUrl))
+                        {
+                            <img src="@Model.CurrentAvatarUrl" alt="Avatar" class="rounded-circle object-fit-cover border" style="width: 64px; height: 64px;" />
+                        }
+                        else
+                        {
+                            <div class="rounded-circle bg-dark text-warning d-flex align-items-center justify-content-center fw-bold fs-4" style="width: 64px; height: 64px;">
+                                @(string.IsNullOrEmpty(Model.FullName) ? "U" : Model.FullName.Substring(0, 1).ToUpper())
+                            </div>
+                        }
+                        <div class="flex-grow-1">
+                            <label asp-for="AvatarFile" class="form-label small fw-semibold mb-1"></label>
+                            <input asp-for="AvatarFile" type="file" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,.gif" />
+                            <span asp-validation-for="AvatarFile" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-7">
+                            <label asp-for="Email" class="form-label"></label>
+                            <input asp-for="Email" class="form-control bg-light" readonly />
+                        </div>
+                        <div class="col-md-5">
+                            <label asp-for="Roles" class="form-label"></label>
+                            <input asp-for="Roles" class="form-control bg-light" readonly />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label"></label>
+                        <input asp-for="FullName" class="form-control" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="PhoneNumber" class="form-label"></label>
+                        <input asp-for="PhoneNumber" class="form-control" />
+                        <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="Address" class="form-label"></label>
+                        <input asp-for="Address" class="form-control" />
+                        <span asp-validation-for="Address" class="text-danger small"></span>
+                    </div>
+
+                    <h3 class="h6 text-muted mb-3">Đổi mật khẩu (tùy chọn)</h3>
+
+                    <div class="mb-3">
+                        <label asp-for="CurrentPassword" class="form-label"></label>
+                        <input asp-for="CurrentPassword" class="form-control" autocomplete="current-password" />
+                        <span asp-validation-for="CurrentPassword" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label asp-for="NewPassword" class="form-label"></label>
+                            <input asp-for="NewPassword" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="NewPassword" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ConfirmNewPassword" class="form-label"></label>
+                            <input asp-for="ConfirmNewPassword" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="ConfirmNewPassword" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Lưu thay đổi</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

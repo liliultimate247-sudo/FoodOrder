@@ -1,0 +1,180 @@
+@model IEnumerable<MenuItem>
+@{
+    ViewData["Title"] = "Duyệt món ăn";
+    var selectedStatus = ViewData["SelectedStatus"] as FoodApprovalStatus?;
+    var search = ViewData["Search"] as string;
+}
+
+<div class="fo-filter-bar">
+    <div class="fo-seg-group">
+        <a asp-action="FoodApprovals" asp-route-search="@search" class="fo-seg-btn @(selectedStatus == null ? "active" : "")">Tất cả</a>
+        @foreach (FoodApprovalStatus st in Enum.GetValues(typeof(FoodApprovalStatus)))
+        {
+            <a asp-action="FoodApprovals" asp-route-status="@st" asp-route-search="@search"
+               class="fo-seg-btn @(selectedStatus == st ? "active" : "")">@st.GetDisplayName()</a>
+        }
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <form asp-action="FoodApprovals" method="get" class="d-flex gap-2">
+            <input type="hidden" name="status" value="@selectedStatus" />
+            <input type="text" name="search" value="@search" class="form-control form-control-sm" placeholder="Tìm món hoặc nhà hàng..." />
+            <button type="submit" class="btn btn-sm btn-brand">Tìm</button>
+        </form>
+        <button type="submit" form="bulkApproveForm" class="btn btn-sm btn-success">Duyệt đã chọn</button>
+    </div>
+</div>
+
+<form id="bulkApproveForm" asp-action="BulkApproveFood" method="post"></form>
+
+<div id="ajaxAlert" class="alert d-none" role="alert"></div>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 36px;"><input type="checkbox" id="chkAll" class="form-check-input" /></th>
+                    <th>Món ăn</th>
+                    <th>Nhà hàng</th>
+                    <th>Danh mục</th>
+                    <th>Giá</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Không có món ăn nào.</td></tr>
+                }
+                else
+                {
+                    @foreach (var item in Model)
+                    {
+                        <tr data-item-row="@item.Id">
+                            <td><input type="checkbox" form="bulkApproveForm" name="ids" value="@item.Id" class="form-check-input chk-item" /></td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    @if (!string.IsNullOrEmpty(item.ImageUrl))
+                                    {
+                                        <img src="@item.ImageUrl" alt="@item.Name" class="rounded" style="width: 44px; height: 33px; object-fit: cover;" />
+                                    }
+                                    <span class="fw-semibold">@item.Name</span>
+                                </div>
+                            </td>
+                            <td>@(item.Restaurant?.Name ?? "-")</td>
+                            <td>@(item.Category?.Name ?? "-")</td>
+                            <td>@item.Price.ToString("N0") đ</td>
+                            <td class="status-cell"><partial name="_ApprovalStatusBadge" model="item.ApprovalStatus" /></td>
+                            <td class="text-end">
+                                <a asp-action="FoodApprovalDetails" asp-route-id="@item.Id" class="btn btn-sm btn-outline-dark">Chi tiết</a>
+                                @if (item.ApprovalStatus != FoodApprovalStatus.Approved)
+                                {
+                                    <button type="button" class="btn btn-sm btn-success btn-ajax-approve" data-id="@item.Id">Duyệt</button>
+                                }
+                                @if (item.ApprovalStatus != FoodApprovalStatus.Rejected)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger btn-open-reject" data-id="@item.Id" data-name="@item.Name">Từ chối</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal nhập lý do từ chối -->
+<div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Từ chối món ăn</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="rejectItemId" />
+                <p class="small text-muted mb-2">Món: <strong id="rejectItemName"></strong></p>
+                <label for="rejectReasonInput" class="form-label">Lý do từ chối</label>
+                <textarea id="rejectReasonInput" class="form-control" rows="3" placeholder="Nhập lý do từ chối..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" id="btnConfirmReject" class="btn btn-danger">Xác nhận từ chối</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const token = document.querySelector('#bulkApproveForm input[name="__RequestVerificationToken"]')?.value;
+            const alertBox = document.getElementById('ajaxAlert');
+            const chkAll = document.getElementById('chkAll');
+            if (chkAll) {
+                chkAll.addEventListener('change', () => {
+                    document.querySelectorAll('.chk-item').forEach(c => c.checked = chkAll.checked);
+                });
+            }
+
+            function showAlert(msg, isError) {
+                if (!alertBox) return;
+                alertBox.className = `alert ${isError ? 'alert-danger' : 'alert-success'}`;
+                alertBox.textContent = msg;
+            }
+
+            function updateSidebarBadge(pendingCount) {
+                const badge = document.getElementById('pendingFoodBadge');
+                if (!badge || typeof pendingCount !== 'number') return;
+                badge.textContent = pendingCount;
+                badge.classList.toggle('d-none', pendingCount === 0);
+            }
+
+            document.querySelectorAll('.btn-ajax-approve').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.id;
+                    $.post(`/Admin/Admin/ApproveFood/${id}`, { __RequestVerificationToken: token })
+                        .done(res => {
+                            if (res.success) {
+                                const row = document.querySelector(`tr[data-item-row="${id}"]`);
+                                if (row) row.querySelector('.status-cell').innerHTML = '<span class="badge bg-success">Đã duyệt</span>';
+                                btn.remove();
+                                updateSidebarBadge(res.pendingCount);
+                                showAlert(res.message, false);
+                            }
+                        })
+                        .fail(xhr => showAlert(xhr.responseJSON?.message || 'Có lỗi xảy ra khi duyệt món.', true));
+                });
+            });
+
+            const rejectModalEl = document.getElementById('rejectModal');
+            const rejectModal = rejectModalEl ? new bootstrap.Modal(rejectModalEl) : null;
+            document.querySelectorAll('.btn-open-reject').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.getElementById('rejectItemId').value = btn.dataset.id;
+                    document.getElementById('rejectItemName').textContent = btn.dataset.name;
+                    document.getElementById('rejectReasonInput').value = '';
+                    rejectModal?.show();
+                });
+            });
+
+            document.getElementById('btnConfirmReject')?.addEventListener('click', () => {
+                const id = document.getElementById('rejectItemId').value;
+                const reason = document.getElementById('rejectReasonInput').value;
+                $.post(`/Admin/Admin/RejectFood/${id}`, { rejectionReason: reason, __RequestVerificationToken: token })
+                    .done(res => {
+                        if (res.success) {
+                            const row = document.querySelector(`tr[data-item-row="${id}"]`);
+                            if (row) row.querySelector('.status-cell').innerHTML = '<span class="badge bg-danger">Từ chối</span>';
+                            rejectModal?.hide();
+                            updateSidebarBadge(res.pendingCount);
+                            showAlert(res.message, false);
+                        }
+                    })
+                    .fail(xhr => showAlert(xhr.responseJSON?.message || 'Vui lòng nhập lý do từ chối.', true));
+            });
+        })();
+    </script>
+}

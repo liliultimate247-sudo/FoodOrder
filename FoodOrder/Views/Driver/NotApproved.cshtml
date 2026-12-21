@@ -1,5 +1,31 @@
-@{ ViewData["Title"] = "Tài xế"; }
-<div class="text-center bg-white rounded-4 p-5 shadow-sm">
-    <h1 class="h4 fw-bold mb-2">Tài khoản tài xế chưa sẵn sàng</h1>
-    <p class="text-muted mb-0">Hồ sơ tài xế của bạn chưa được tạo, chưa được Admin duyệt hoặc đã bị khóa. Vui lòng liên hệ quản trị viên.</p>
+@{
+    ViewData["Title"] = "Tài xế";
+    var isAccountActive = ViewData["IsAccountActive"] as bool? ?? false;
+    var hasProfile = ViewData["HasProfile"] as bool? ?? false;
+    var vehicleInfo = ViewData["VehicleInfo"] as string;
+}
+<link rel="stylesheet" href="~/css/driver.css" asp-append-version="true" />
+<div class="text-center bg-white rounded-4 p-5 shadow-sm mx-auto" style="max-width: 600px;">
+    @if (!isAccountActive)
+    {
+        <h1 class="h4 fw-bold text-danger mb-2">Tài khoản đang bị tạm khóa</h1>
+        <p class="text-muted mb-0">Tài khoản tài xế của bạn hiện đang bị khóa bởi quản trị viên. Vui lòng liên hệ bộ phận hỗ trợ để biết thêm chi tiết.</p>
+    }
+    else if (!hasProfile)
+    {
+        <h1 class="h4 fw-bold mb-2">Hoàn tất hồ sơ tài xế để bắt đầu</h1>
+        <p class="text-muted mb-4">Bạn chưa khai báo thông tin phương tiện (loại xe, biển số). Vui lòng nộp hồ sơ để quản trị viên phê duyệt trước khi nhận đơn giao hàng.</p>
+        <a asp-action="Profile" class="btn btn-brand px-4">Khai báo hồ sơ phương tiện</a>
+    }
+    else
+    {
+        <span class="badge bg-warning-subtle text-warning-emphasis px-3 py-2 mb-3">Đang chờ phê duyệt</span>
+        <h1 class="h4 fw-bold mb-2">Hồ sơ tài xế đang chờ Admin duyệt</h1>
+        @if (!string.IsNullOrEmpty(vehicleInfo))
+        {
+            <p class="small text-dark mb-2">Phương tiện đã đăng ký: <strong>@vehicleInfo</strong></p>
+        }
+        <p class="text-muted mb-4">Hồ sơ của bạn đã được ghi nhận và đang chờ quản trị viên phê duyệt. Sau khi được duyệt, bạn sẽ có thể bật trực tuyến và nhận đơn ngay lập tức.</p>
+        <a asp-action="Profile" class="btn btn-outline-secondary px-4">Xem / Cập nhật hồ sơ xe</a>
+    }
 </div>

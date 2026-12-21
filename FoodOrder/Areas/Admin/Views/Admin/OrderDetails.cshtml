@@ -1,0 +1,66 @@
+@model Order
+@{
+    ViewData["Title"] = $"Chi tiết đơn {Model.OrderCode}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h4 fw-bold mb-0">@ViewData["Title"]</h2>
+    <a asp-action="Orders" class="btn btn-sm btn-outline-secondary">Quay lại danh sách</a>
+</div>
+
+<div class="card shadow-sm border-0 rounded-4 mb-4">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Mã đơn</dt>
+            <dd class="col-sm-9 fw-semibold">@Model.OrderCode</dd>
+
+            <dt class="col-sm-3">Khách hàng</dt>
+            <dd class="col-sm-9">@(Model.Customer?.FullName ?? "-") (@(Model.Customer?.Email ?? "-"))</dd>
+
+            <dt class="col-sm-3">Nhà hàng</dt>
+            <dd class="col-sm-9">@(Model.Restaurant?.Name ?? "-")</dd>
+
+            <dt class="col-sm-3">Tài xế</dt>
+            <dd class="col-sm-9">@(Model.Driver?.User?.FullName ?? "Chưa có tài xế")</dd>
+
+            <dt class="col-sm-3">Địa chỉ giao</dt>
+            <dd class="col-sm-9">@Model.DeliveryAddress</dd>
+
+            <dt class="col-sm-3">Trạng thái đơn</dt>
+            <dd class="col-sm-9"><span class="badge bg-primary">@Model.Status.GetDisplayName()</span></dd>
+
+            <dt class="col-sm-3">Thanh toán</dt>
+            <dd class="col-sm-9">@Model.PaymentMethod.GetDisplayName() - @Model.PaymentStatus.GetDisplayName()</dd>
+
+            <dt class="col-sm-3">Tổng tiền</dt>
+            <dd class="col-sm-9 fw-bold text-brand">@Model.TotalAmount.ToString("N0") đ</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-4">
+    <div class="card-header bg-white border-bottom fw-bold">Danh sách món</div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Món ăn</th>
+                    <th>Số lượng</th>
+                    <th>Đơn giá</th>
+                    <th class="text-end">Thành tiền</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.OrderItems)
+                {
+                    <tr>
+                        <td>@(item.MenuItem?.Name ?? $"Món #{item.MenuItemId}")</td>
+                        <td>@item.Quantity</td>
+                        <td>@item.UnitPrice.ToString("N0") đ</td>
+                        <td class="text-end fw-semibold">@((item.UnitPrice * item.Quantity).ToString("N0")) đ</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

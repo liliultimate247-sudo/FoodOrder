@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using FoodOrder.Data;
 using FoodOrder.Models.Cart;
 using FoodOrder.Models.Entities;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace FoodOrder.Controllers
 {
@@ -16,16 +18,21 @@ namespace FoodOrder.Controllers
     [Authorize(Roles = "Customer")]
     public class CheckoutController : Controller
     {
+        private const string IdempotencySessionKey = "CheckoutIdempotencyKey";
+        private static readonly ConcurrentDictionary<string, SemaphoreSlim> IdempotencyLocks = new();
+
         private readonly ApplicationDbContext _context;
         private readonly ICartService _cartService;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IMemoryCache _cache;
 
         public CheckoutController(ApplicationDbContext context, ICartService cartService,
-                                  UserManager<ApplicationUser> userManager)
+                                  UserManager<ApplicationUser> userManager, IMemoryCache cache)
         {
             _context = context;
             _cartService = cartService;
             _userManager = userManager;
+            _cache = cache;
         }
 
         // GET /Checkout -> form nhập địa chỉ, ghi chú, chọn phương thức thanh toán
@@ -47,14 +54,44 @@ namespace FoodOrder.Controllers
                 PaymentMethod = PaymentMethod.CashOnDelivery
             };
 
+            var key = Guid.NewGuid().ToString("N");
+            HttpContext.Session.SetString(IdempotencySessionKey, key);
+            ViewData["IdempotencyKey"] = key;
             return View(await BuildViewModelAsync(input, cart, warnings));
         }
 
         // POST /Checkout -> tạo đơn hàng (Placed)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Index([Bind(Prefix = "Input")] CheckoutInput input)
+        public async Task<IActionResult> Index([Bind(Prefix = "Input")] CheckoutInput input, string? idempotencyKey)
         {
+            var customerId = _userManager.GetUserId(User)!;
+            var sessionKey = HttpContext.Session.GetString(IdempotencySessionKey);
+            var effectiveKey = !string.IsNullOrWhiteSpace(idempotencyKey) ? idempotencyKey.Trim() : sessionKey;
+
+            if (string.IsNullOrWhiteSpace(effectiveKey))
+            {
+                TempData["Error"] = "Phiên thanh toán không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var cacheKey = $"idem:{customerId}:{effectiveKey}";
+            var keyLock = IdempotencyLocks.GetOrAdd(cacheKey, _ => new SemaphoreSlim(1, 1));
+            await keyLock.WaitAsync();
+            try
+            {
+                if (_cache.TryGetValue<(int OrderId, PaymentMethod Method)>(cacheKey, out var cachedResult))
+                {
+                    return RedirectToOrderResult(cachedResult.OrderId, cachedResult.Method);
+                }
+
+                if (!string.Equals(effectiveKey, sessionKey, StringComparison.Ordinal))
+                {
+                    TempData["Error"] = "Yêu cầu thanh toán không hợp lệ hoặc đã được xử lý.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                ViewData["IdempotencyKey"] = effectiveKey;
             var cart = _cartService.GetCart();
             var warnings = await _cartService.RefreshAsync(cart);
             if (cart.IsEmpty)
@@ -90,8 +127,57 @@ namespace FoodOrder.Controllers
                 return View(await BuildViewModelAsync(input, cart, warnings));
             }
 
-            var customerId = _userManager.GetUserId(User)!;
             var user = await _userManager.GetUserAsync(User);
+
+            // C-04: Lấy lại giá hiện tại từ Database, không tin tưởng UnitPrice/SubTotal từ Session
+            var menuItemIds = cart.Items.Select(i => i.MenuItemId).Distinct().ToList();
+            var dbMenuItems = await _context.MenuItems
+                .AsNoTracking()
+                .Include(m => m.Options)
+                .Where(m => menuItemIds.Contains(m.Id))
+                .ToDictionaryAsync(m => m.Id);
+
+            decimal subTotal = 0m;
+            var orderItems = new List<OrderItem>();
+
+            foreach (var line in cart.Items)
+            {
+                if (line.Quantity <= 0 ||
+                    !dbMenuItems.TryGetValue(line.MenuItemId, out var dbItem) ||
+                    dbItem.RestaurantId != restaurant.Id ||
+                    !dbItem.IsAvailable)
+                {
+                    ModelState.AddModelError(string.Empty, $"Món \"{line.Name}\" không còn khả dụng hoặc số lượng không hợp lệ.");
+                    return View(await BuildViewModelAsync(input, cart, warnings));
+                }
+
+                var selectedOptionIds = line.Options.Select(o => o.Id).ToHashSet();
+                var dbOptions = dbItem.Options
+                    .Where(o => selectedOptionIds.Contains(o.Id) && o.IsAvailable)
+                    .ToList();
+
+                var unitPrice = dbItem.Price + dbOptions.Sum(o => o.AdditionalPrice);
+                subTotal += unitPrice * line.Quantity;
+
+                var optionSnapshots = dbOptions.Select(o => new CartItemOption
+                {
+                    Id = o.Id,
+                    Name = o.Name,
+                    AdditionalPrice = o.AdditionalPrice
+                }).ToList();
+
+                orderItems.Add(new OrderItem
+                {
+                    MenuItemId = dbItem.Id,
+                    Quantity = line.Quantity,
+                    UnitPrice = unitPrice,
+                    SelectedOptionsJson = CartItemOption.ToJson(optionSnapshots),
+                    Note = line.Note
+                });
+            }
+
+            var deliveryFee = ShoppingCart.DeliveryFee;
+            var totalAmount = subTotal + deliveryFee;
 
             var order = new Order
             {
@@ -102,27 +188,16 @@ namespace FoodOrder.Controllers
                 DeliveryLatitude = user?.Latitude ?? 0,
                 DeliveryLongitude = user?.Longitude ?? 0,
                 Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim(),
-                SubTotal = cart.SubTotal,
-                DeliveryFee = ShoppingCart.DeliveryFee,
+                SubTotal = subTotal,
+                DeliveryFee = deliveryFee,
                 DiscountAmount = 0m,
-                TotalAmount = cart.Total,
+                TotalAmount = totalAmount,
                 PaymentMethod = input.PaymentMethod!.Value,
                 PaymentStatus = PaymentStatus.Pending,
                 Status = OrderStatus.Placed,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
+                OrderItems = orderItems
             };
-
-            foreach (var line in cart.Items)
-            {
-                order.OrderItems.Add(new OrderItem
-                {
-                    MenuItemId = line.MenuItemId,
-                    Quantity = line.Quantity,
-                    UnitPrice = line.UnitPrice,
-                    SelectedOptionsJson = CartItemOption.ToJson(line.Options),
-                    Note = line.Note
-                });
-            }
 
             // Báo cho chủ nhà hàng có đơn mới
             _context.Notifications.Add(new Notification
@@ -132,19 +207,34 @@ namespace FoodOrder.Controllers
                 Message = $"Đơn {order.OrderCode} ({order.TotalAmount:N0} đ) vừa được đặt và đang chờ quán xác nhận."
             });
 
-            _context.Orders.Add(order);
-            await _context.SaveChangesAsync();      // Order + OrderItems + Notification trong cùng một giao dịch
+                await using var tx = await _context.Database.BeginTransactionAsync();
+                _context.Orders.Add(order);
+                await _context.SaveChangesAsync();      // Order + OrderItems + Notification trong cùng một giao dịch
+                await tx.CommitAsync();
 
-            _cartService.Clear();
+                _cache.Set(cacheKey, (order.Id, order.PaymentMethod), TimeSpan.FromMinutes(15));
+                HttpContext.Session.Remove(IdempotencySessionKey);
+                _cartService.Clear();
 
-            if (order.PaymentMethod == PaymentMethod.OnlineSandbox)
-            {
-                return RedirectToAction(nameof(SandboxPayment), new { id = order.Id });
+                if (order.PaymentMethod != PaymentMethod.OnlineSandbox)
+                {
+                    TempData["Message"] = $"Đặt hàng thành công! Mã đơn của bạn là {order.OrderCode}.";
+                }
+                return RedirectToOrderResult(order.Id, order.PaymentMethod);
             }
+            finally
+            {
+                keyLock.Release();
+            }
+        }
 
-            // Post/Redirect/Get: làm mới trang tiếp theo sẽ không gửi lại đơn hàng
-            TempData["Message"] = $"Đặt hàng thành công! Mã đơn của bạn là {order.OrderCode}.";
-            return RedirectToAction("Details", "CustomerOrder", new { id = order.Id });
+        private IActionResult RedirectToOrderResult(int orderId, PaymentMethod method)
+        {
+            if (method == PaymentMethod.OnlineSandbox)
+            {
+                return RedirectToAction(nameof(SandboxPayment), new { id = orderId });
+            }
+            return RedirectToAction("Details", "CustomerOrder", new { id = orderId });
         }
 
         // GET /Checkout/SandboxPayment/5 -> cổng thanh toán giả lập

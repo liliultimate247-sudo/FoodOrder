@@ -58,7 +58,7 @@ namespace FoodOrder.Controllers
             {
                 restaurantQuery = restaurantQuery.Where(r =>
                     r.Name.Contains(trimmedSearch) ||
-                    r.MenuItems.Any(m => m.IsAvailable && m.Name.Contains(trimmedSearch)));
+                    r.MenuItems.Any(m => !m.IsDeleted && m.ApprovalStatus == FoodApprovalStatus.Approved && m.IsAvailable && m.Name.Contains(trimmedSearch)));
             }
 
             if (!string.IsNullOrEmpty(cuisineType))
@@ -142,6 +142,12 @@ namespace FoodOrder.Controllers
         }
 
         public IActionResult Privacy()
+        {
+            return View();
+        }
+
+        [HttpGet]
+        public IActionResult PartnerProcess()
         {
             return View();
         }

@@ -24,6 +24,7 @@
 }
 
 <form asp-action="Index" method="post" novalidate>
+    <input type="hidden" name="idempotencyKey" value="@ViewData["IdempotencyKey"]" />
     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 mb-3"></div>
 
     <div class="row g-4">
@@ -120,7 +121,7 @@
                     <div class="alert alert-secondary small py-2">Nhà hàng đang đóng cửa, chưa thể đặt hàng.</div>
                 }
 
-                <button type="submit" class="btn btn-brand w-100 py-2" disabled="@(!Model.RestaurantIsOpen)">Đặt hàng</button>
+                <button id="btnConfirmOrder" type="submit" class="btn btn-brand w-100 py-2 fw-semibold" disabled="@(!Model.RestaurantIsOpen)">Đặt hàng</button>
                 <a asp-controller="Cart" asp-action="Index" class="btn btn-link text-muted text-decoration-none w-100 mt-1">Quay lại giỏ hàng</a>
             </aside>
         </div>
@@ -129,4 +130,16 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const form = document.querySelector('form[method="post"]');
+            const btn = document.getElementById('btnConfirmOrder');
+            if (!form || !btn) return;
+            form.addEventListener('submit', function () {
+                if (typeof $ !== 'undefined' && $(form).valid && !$(form).valid()) return;
+                btn.disabled = true;
+                btn.textContent = 'Đang xử lý...';
+            });
+        })();
+    </script>
 }

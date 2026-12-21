@@ -1,0 +1,82 @@
+@model MenuItem
+@{
+    ViewData["Title"] = $"Chi tiết duyệt món: {Model.Name}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h4 fw-bold mb-0">@ViewData["Title"]</h2>
+    <a asp-action="FoodApprovals" class="btn btn-sm btn-outline-secondary">Quay lại danh sách</a>
+</div>
+
+<div class="card shadow-sm border-0 rounded-4 mb-4">
+    <div class="card-body p-4">
+        <dl class="row mb-4">
+            <dt class="col-sm-3">Tên món</dt>
+            <dd class="col-sm-9 fw-semibold">@Model.Name</dd>
+
+            <dt class="col-sm-3">Nhà hàng</dt>
+            <dd class="col-sm-9">@(Model.Restaurant?.Name ?? "-")</dd>
+
+            <dt class="col-sm-3">Danh mục</dt>
+            <dd class="col-sm-9">@(Model.Category?.Name ?? "-")</dd>
+
+            <dt class="col-sm-3">Giá bán</dt>
+            <dd class="col-sm-9 fw-bold">@Model.Price.ToString("N0") đ</dd>
+
+            <dt class="col-sm-3">Mô tả</dt>
+            <dd class="col-sm-9">@(Model.Description ?? "-")</dd>
+
+            <dt class="col-sm-3">Trạng thái duyệt</dt>
+            <dd class="col-sm-9">
+                @if (Model.ApprovalStatus == FoodApprovalStatus.Approved)
+                {
+                    <span class="badge bg-success">Đã duyệt</span>
+                }
+                else if (Model.ApprovalStatus == FoodApprovalStatus.Pending)
+                {
+                    <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                }
+                else
+                {
+                    <span class="badge bg-danger">Từ chối</span>
+                }
+            </dd>
+
+            @if (!string.IsNullOrEmpty(Model.ApprovedBy))
+            {
+                <dt class="col-sm-3">Người xử lý</dt>
+                <dd class="col-sm-9">@Model.ApprovedBy</dd>
+            }
+            @if (Model.ApprovedAt.HasValue)
+            {
+                <dt class="col-sm-3">Thời gian duyệt</dt>
+                <dd class="col-sm-9">@Model.ApprovedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+            }
+            @if (!string.IsNullOrEmpty(Model.RejectionReason))
+            {
+                <dt class="col-sm-3">Lý do từ chối</dt>
+                <dd class="col-sm-9 text-danger">@Model.RejectionReason</dd>
+            }
+        </dl>
+
+        <div class="row g-3">
+            <div class="col-md-auto">
+                @if (Model.ApprovalStatus != FoodApprovalStatus.Approved)
+                {
+                    <form asp-action="ApproveFood" asp-route-id="@Model.Id" method="post">
+                        <button type="submit" class="btn btn-success px-4">Phê duyệt món ăn</button>
+                    </form>
+                }
+            </div>
+            <div class="col-md-8">
+                @if (Model.ApprovalStatus != FoodApprovalStatus.Rejected)
+                {
+                    <form asp-action="RejectFood" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
+                        <input type="text" name="rejectionReason" class="form-control" placeholder="Nhập lý do từ chối..." required />
+                        <button type="submit" class="btn btn-danger text-nowrap">Từ chối</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>

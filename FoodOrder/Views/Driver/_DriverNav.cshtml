@@ -1,19 +1,73 @@
 @{
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     string Active(string a) => a == action ? "active" : "";
+    var isApproved = ViewData["DriverApproved"] as bool? == true;
+    var isAvailable = ViewData["DriverIsAvailable"] as bool? == true;
+    var walletBalance = ViewData["DriverWalletBalance"] as decimal? ?? 0m;
+    var currentUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
 }
 <link rel="stylesheet" href="~/css/driver.css" asp-append-version="true" />
-<nav class="driver-nav nav nav-pills flex-nowrap overflow-auto gap-2 mb-3">
-    <a class="nav-link @Active("Index")" asp-action="Index">Tổng quan</a>
-    <a class="nav-link @Active("AvailableOrders")" asp-action="AvailableOrders">Đơn có thể nhận</a>
-    <a class="nav-link @Active("MyDeliveries")" asp-action="MyDeliveries">Đơn đang giao</a>
-    <a class="nav-link @Active("History")" asp-action="History">Lịch sử</a>
-</nav>
+
+<div class="driver-header-bar d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="badge rounded-pill bg-brand px-3 py-2"><i class="fas fa-motorcycle me-1"></i>Đối tác Tài xế</span>
+        <span class="fw-bold text-dark">Kênh Tài Xế</span>
+        @if (isApproved)
+        {
+            <span class="badge rounded-pill @(isAvailable ? "bg-success" : "bg-secondary") d-inline-flex align-items-center gap-1 px-3 py-2">
+                @if (isAvailable)
+                {
+                    <span class="fo-live-pulse"></span>
+                }
+                else
+                {
+                    <i class="fas fa-circle" style="font-size: 0.45rem;"></i>
+                }
+                @(isAvailable ? "Trực tuyến" : "Ngoại tuyến")
+            </span>
+        }
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        @if (isApproved)
+        {
+            <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                <i class="fas fa-wallet me-1"></i>Ví: @walletBalance.ToString("N0") đ
+            </span>
+            <form asp-action="ToggleAvailability" method="post" class="d-inline">
+                <input type="hidden" name="returnUrl" value="@currentUrl" />
+                <button type="submit" class="btn btn-sm rounded-pill @(isAvailable ? "btn-outline-secondary" : "btn-success") px-3">
+                    <i class="fas fa-power-off me-1"></i>@(isAvailable ? "Tạm nghỉ" : "Bật trực tuyến")
+                </button>
+            </form>
+        }
+        <a class="btn btn-sm btn-outline-brand rounded-pill px-3" asp-controller="Account" asp-action="Manage">
+            <i class="fas fa-user-cog me-1"></i>Tài khoản
+        </a>
+    </div>
+</div>
+
+@if (isApproved)
+{
+    <nav class="driver-nav nav nav-pills flex-nowrap overflow-auto gap-2 mb-3">
+        <a class="nav-link @Active("Index")" asp-action="Index"><i class="fas fa-chart-pie"></i>Tổng quan</a>
+        <a class="nav-link @Active("AvailableOrders")" asp-action="AvailableOrders"><i class="fas fa-box-open"></i>Đơn có thể nhận</a>
+        <a class="nav-link @Active("MyDeliveries")" asp-action="MyDeliveries"><i class="fas fa-route"></i>Đơn đang giao</a>
+        <a class="nav-link @Active("History")" asp-action="History"><i class="fas fa-history"></i>Lịch sử</a>
+        <a class="nav-link @Active("Profile")" asp-action="Profile"><i class="fas fa-id-card"></i>Hồ sơ xe</a>
+    </nav>
+}
+else
+{
+    <nav class="driver-nav nav nav-pills flex-nowrap overflow-auto gap-2 mb-3">
+        <a class="nav-link @Active("Profile")" asp-action="Profile"><i class="fas fa-id-card"></i>Hồ sơ tài xế</a>
+    </nav>
+}
+
 @if (TempData["Success"] is string ok)
 {
-    <div class="alert alert-success alert-dismissible fade show" role="alert">@ok<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>
+    <div class="alert alert-success alert-dismissible fade show rounded-4" role="alert">@ok<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>
 }
 @if (TempData["Error"] is string err)
 {
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">@err<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>
+    <div class="alert alert-danger alert-dismissible fade show rounded-4" role="alert">@err<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>
 }

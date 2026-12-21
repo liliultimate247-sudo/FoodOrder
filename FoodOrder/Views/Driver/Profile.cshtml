@@ -1,0 +1,126 @@
+@model DriverProfileViewModel
+@{
+    ViewData["Title"] = "Hồ sơ tài xế";
+}
+<partial name="_DriverNav" />
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h1 class="h5 fw-bold mb-0">Thông tin phương tiện</h1>
+                    @if (!Model.HasProfile)
+                    {
+                        <span class="badge bg-secondary">Chưa nộp hồ sơ</span>
+                    }
+                    else if (Model.IsApproved)
+                    {
+                        <span class="badge bg-success">Đã phê duyệt</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark">Chờ Admin duyệt</span>
+                    }
+                </div>
+
+                @if (Model.HasProfile && !Model.IsApproved)
+                {
+                    <div class="alert alert-warning small">
+                        Hồ sơ của bạn đang chờ quản trị viên xét duyệt. Bạn vẫn có thể cập nhật lại thông tin xe nếu cần.
+                    </div>
+                }
+
+                <form asp-action="Profile" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="VehicleType" class="form-label fw-semibold"></label>
+                        <select asp-for="VehicleType" class="form-select">
+                            <option value="Xe máy">Xe máy</option>
+                            <option value="Xe tay ga">Xe tay ga</option>
+                            <option value="Xe đạp điện">Xe đạp điện</option>
+                            <option value="Ô tô">Ô tô</option>
+                        </select>
+                        <span asp-validation-for="VehicleType" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="LicensePlate" class="form-label fw-semibold"></label>
+                        <input asp-for="LicensePlate" class="form-control" placeholder="VD: 59X1-12345" />
+                        <span asp-validation-for="LicensePlate" class="text-danger small"></span>
+                    </div>
+
+                    <button type="submit" class="btn btn-brand w-100">
+                        @(Model.HasProfile ? "Lưu thay đổi" : "Gửi hồ sơ chờ duyệt")
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4 mb-3">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold text-muted mb-3">Tổng quan tài xế</h2>
+                <div class="row g-2 text-center">
+                    <div class="col-4">
+                        <div class="stat-tile bg-success-subtle">
+                            <div class="stat-num text-success fs-5">@Model.WalletBalance.ToString("N0") đ</div>
+                            <div class="stat-label">Số dư ví</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="stat-tile bg-primary-subtle">
+                            <div class="stat-num text-primary fs-5">@Model.DeliveredCount</div>
+                            <div class="stat-label">Đơn đã giao</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="stat-tile bg-warning-subtle">
+                            <div class="stat-num text-warning-emphasis fs-5">
+                                @(Model.ReviewCount > 0 ? $"{Model.AverageRating:0.0} ★" : "—")
+                            </div>
+                            <div class="stat-label">@Model.ReviewCount đánh giá</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold text-muted mb-3">Đánh giá gần đây từ khách hàng</h2>
+                @if (!Model.RecentReviews.Any())
+                {
+                    <div class="text-muted small">Chưa có đánh giá nào từ khách hàng.</div>
+                }
+                else
+                {
+                    <div class="vstack gap-3">
+                        @foreach (var r in Model.RecentReviews)
+                        {
+                            <div class="border-bottom pb-2">
+                                <div class="d-flex justify-content-between align-items-center small">
+                                    <strong>@r.CustomerName</strong>
+                                    <span class="badge bg-warning text-dark">@r.Rating ★</span>
+                                </div>
+                                <div class="text-muted" style="font-size: 0.78rem;">
+                                    Đơn #@r.OrderCode · @r.CreatedAt.ToLocalTime().ToString("HH:mm dd/MM/yyyy")
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(r.Comment))
+                                {
+                                    <div class="small mt-1">@r.Comment</div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

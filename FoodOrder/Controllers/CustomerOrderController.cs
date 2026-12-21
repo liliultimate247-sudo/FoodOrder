@@ -89,6 +89,7 @@ namespace FoodOrder.Controllers
                     .ThenInclude(oi => oi.MenuItem)
                 .Include(o => o.Driver)
                     .ThenInclude(d => d!.User)
+                .Include(o => o.Reviews)
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(o => o.Id == id && o.CustomerId == customerId);
 
@@ -150,6 +151,129 @@ namespace FoodOrder.Controllers
             TempData["Message"] = order.PaymentStatus == PaymentStatus.Paid
                 ? $"Đã hủy đơn {order.OrderCode}. Số tiền {order.TotalAmount:N0} đ sẽ được hoàn lại (giả lập)."
                 : $"Đã hủy đơn {order.OrderCode}.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // POST /CustomerOrder/Review/5 -> chỉ cho phép đánh giá khi đơn đã giao (Delivered)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Review(int id, int rating, string? comment)
+        {
+            var customerId = _userManager.GetUserId(User)!;
+            var order = await _context.Orders
+                .Include(o => o.Restaurant)
+                .FirstOrDefaultAsync(o => o.Id == id && o.CustomerId == customerId);
+
+            if (order == null)
+            {
+                return NotFound();
+            }
+
+            if (order.Status != OrderStatus.Delivered)
+            {
+                TempData["Error"] = "Chỉ có thể đánh giá quán sau khi đơn hàng đã giao thành công.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (rating < 1 || rating > 5)
+            {
+                TempData["Error"] = "Số sao đánh giá phải từ 1 đến 5.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (await _context.Reviews.AnyAsync(r => r.OrderId == id && r.RestaurantId != null))
+            {
+                TempData["Error"] = "Bạn đã đánh giá nhà hàng cho đơn hàng này rồi.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            _context.Reviews.Add(new Review
+            {
+                OrderId = order.Id,
+                CustomerId = customerId,
+                RestaurantId = order.RestaurantId,
+                Rating = rating,
+                Comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim(),
+                CreatedAt = DateTime.UtcNow
+            });
+            await _context.SaveChangesAsync();
+
+            var stats = await _context.Reviews
+                .Where(r => r.RestaurantId == order.RestaurantId)
+                .GroupBy(r => r.RestaurantId)
+                .Select(g => new { Count = g.Count(), Avg = g.Average(r => (double)r.Rating) })
+                .FirstOrDefaultAsync();
+
+            if (stats != null)
+            {
+                order.Restaurant.TotalReviews = stats.Count;
+                order.Restaurant.AverageRating = Math.Round(stats.Avg, 1);
+                await _context.SaveChangesAsync();
+            }
+
+            TempData["Message"] = "Cảm ơn bạn đã gửi đánh giá cho nhà hàng!";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // POST /CustomerOrder/ReviewDriver/5 -> chỉ cho phép đánh giá tài xế khi đơn đã giao (Delivered)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ReviewDriver(int id, int driverRating, string? driverComment)
+        {
+            var customerId = _userManager.GetUserId(User)!;
+            var order = await _context.Orders
+                .Include(o => o.Driver)
+                .FirstOrDefaultAsync(o => o.Id == id && o.CustomerId == customerId);
+
+            if (order == null)
+            {
+                return NotFound();
+            }
+
+            if (order.Status != OrderStatus.Delivered)
+            {
+                TempData["Error"] = "Chỉ có thể đánh giá tài xế sau khi đơn hàng đã giao thành công.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (order.DriverId == null || order.Driver == null)
+            {
+                TempData["Error"] = "Đơn hàng này không có thông tin tài xế để đánh giá.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (driverRating < 1 || driverRating > 5)
+            {
+                TempData["Error"] = "Số sao đánh giá tài xế phải từ 1 đến 5.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (await _context.Reviews.AnyAsync(r => r.OrderId == id && r.DriverId != null))
+            {
+                TempData["Error"] = "Bạn đã đánh giá tài xế cho đơn hàng này rồi.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            _context.Reviews.Add(new Review
+            {
+                OrderId = order.Id,
+                CustomerId = customerId,
+                DriverId = order.DriverId,
+                Rating = driverRating,
+                Comment = string.IsNullOrWhiteSpace(driverComment) ? null : driverComment.Trim(),
+                CreatedAt = DateTime.UtcNow
+            });
+
+            _context.Notifications.Add(new Notification
+            {
+                UserId = order.Driver.UserId,
+                Title = "Bạn nhận được đánh giá mới",
+                Message = $"Khách hàng đã đánh giá {driverRating}★ cho đơn {order.OrderCode}."
+            });
+
+            await _context.SaveChangesAsync();
+
+            TempData["Message"] = "Cảm ơn bạn đã gửi đánh giá cho tài xế!";
             return RedirectToAction(nameof(Details), new { id });
         }
     }

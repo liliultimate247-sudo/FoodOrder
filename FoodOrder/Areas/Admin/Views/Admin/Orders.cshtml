@@ -1,0 +1,59 @@
+@model IEnumerable<Order>
+@{
+    ViewData["Title"] = "Quản lý đơn đặt";
+    var selectedStatus = ViewData["SelectedStatus"] as OrderStatus?;
+}
+
+<div class="fo-filter-bar">
+    <h2 class="h5 fw-bold mb-0">@ViewData["Title"]</h2>
+    <div class="fo-seg-group">
+        <a asp-action="Orders" class="fo-seg-btn @(selectedStatus == null ? "active" : "")">Tất cả</a>
+        @foreach (OrderStatus st in Enum.GetValues(typeof(OrderStatus)))
+        {
+            <a asp-action="Orders" asp-route-status="@st" class="fo-seg-btn @(selectedStatus == st ? "active" : "")">@st.GetDisplayName()</a>
+        }
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-4">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã đơn</th>
+                    <th>Khách hàng</th>
+                    <th>Nhà hàng</th>
+                    <th>Tài xế</th>
+                    <th>Tổng tiền</th>
+                    <th>Trạng thái</th>
+                    <th>Ngày đặt</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">Không có đơn hàng nào.</td></tr>
+                }
+                else
+                {
+                    @foreach (var o in Model)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@o.OrderCode</td>
+                            <td>@(o.Customer?.FullName ?? "-")</td>
+                            <td>@(o.Restaurant?.Name ?? "-")</td>
+                            <td>@(o.Driver?.User?.FullName ?? "Chưa nhận")</td>
+                            <td class="fw-semibold">@o.TotalAmount.ToString("N0") đ</td>
+                            <td><span class="badge bg-info text-dark">@o.Status.GetDisplayName()</span></td>
+                            <td class="small text-muted">@o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="text-end">
+                                <a asp-action="OrderDetails" asp-route-id="@o.Id" class="btn btn-sm btn-outline-primary">Chi tiết</a>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

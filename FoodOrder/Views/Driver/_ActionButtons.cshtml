@@ -1,24 +1,35 @@
 @model DriverOrderCardViewModel
 @using FoodOrder.Models.Enums
+@{
+    var isAvailable = ViewData["DriverIsAvailable"] as bool? ?? true;
+}
 @if (Model.DriverId == null)
 {
     <form asp-action="AcceptOrder" asp-route-id="@Model.Id" method="post" class="driver-action" data-confirm="Nhận giao đơn @Model.OrderCode?">
-        <button type="submit" class="btn btn-brand btn-lg w-100">Nhận giao đơn</button>
+        <button type="submit" class="btn btn-brand btn-lg w-100" @(isAvailable ? "" : "disabled")>
+            @(isAvailable ? "Nhận giao đơn" : "Bật trực tuyến để nhận")
+        </button>
     </form>
 }
 else if (Model.Status == OrderStatus.Preparing)
 {
-    <form asp-action="StartDelivery" asp-route-id="@Model.Id" method="post" class="driver-action" data-confirm="Bắt đầu giao đơn @Model.OrderCode?">
+    <form asp-action="StartDelivery" asp-route-id="@Model.Id" method="post" class="driver-action" data-confirm="Xác nhận đã lấy hàng và bắt đầu giao đơn @Model.OrderCode?">
         <button type="submit" class="btn btn-primary btn-lg w-100">Bắt đầu giao hàng</button>
+    </form>
+    <form asp-action="ReleaseOrder" asp-route-id="@Model.Id" method="post" class="driver-action" data-confirm="Bạn chắc chắn muốn nhả đơn @Model.OrderCode để tài xế khác nhận?">
+        <button type="submit" class="btn btn-outline-danger btn-sm w-100">Hủy nhận đơn</button>
     </form>
 }
 else if (Model.Status == OrderStatus.Delivering)
 {
-    <form asp-action="CompleteDelivery" asp-route-id="@Model.Id" method="post" class="driver-action" data-confirm="Xác nhận đã giao đơn @Model.OrderCode?">
+    <form asp-action="CompleteDelivery" asp-route-id="@Model.Id" method="post" class="driver-action" data-confirm="Xác nhận đã giao thành công đơn @Model.OrderCode?">
         <button type="submit" class="btn btn-success btn-lg w-100">Xác nhận đã giao</button>
     </form>
 }
 else if (Model.Status == OrderStatus.Accepted)
 {
-    <div class="text-muted small text-center py-2">Chờ nhà hàng chuẩn bị món</div>
+    <div class="text-muted small text-center py-1">Chờ nhà hàng chuẩn bị món</div>
+    <form asp-action="ReleaseOrder" asp-route-id="@Model.Id" method="post" class="driver-action" data-confirm="Bạn chắc chắn muốn nhả đơn @Model.OrderCode để tài xế khác nhận?">
+        <button type="submit" class="btn btn-outline-danger btn-sm w-100">Hủy nhận đơn</button>
+    </form>
 }

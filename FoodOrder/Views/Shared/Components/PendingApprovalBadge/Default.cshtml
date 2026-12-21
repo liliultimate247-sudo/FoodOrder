@@ -1,0 +1,11 @@
+@model int
+@{
+    var type = ViewData["BadgeType"] as string ?? "food";
+    var id = type switch
+    {
+        "cert" => "pendingCertBadge",
+        "driver" => "pendingDriverBadge",
+        _ => "pendingFoodBadge"
+    };
+}
+<span id="@id" class="badge rounded-pill bg-warning text-dark ms-auto @(Model == 0 ? "d-none" : "")">@Model</span>

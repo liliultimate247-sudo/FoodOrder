@@ -1,7 +1,63 @@
 @model DriverDashboardViewModel
 @{ ViewData["Title"] = "Tài xế - Tổng quan"; }
 <partial name="_DriverNav" />
-<h1 class="h4 fw-bold mb-3">Xin chào, @Model.DriverName</h1>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0">Xin chào, @Model.DriverName</h1>
+        <div class="small text-muted">
+            @Model.VehicleType · <strong>@Model.LicensePlate</strong>
+            @if (Model.ReviewCount > 0)
+            {
+                <span>· <strong class="text-warning-emphasis">@Model.AverageRating.ToString("0.0") ★</strong> (@Model.ReviewCount đánh giá)</span>
+            }
+        </div>
+    </div>
+    <div class="small text-muted">
+        Đang phụ trách: <strong>@Model.ActiveOrderCount / @Model.MaxActiveDeliveries</strong> đơn
+    </div>
+</div>
+
+@if (!Model.IsAvailable)
+{
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 rounded-4 mb-3">
+        <div>
+            <strong>Bạn đang ngoại tuyến.</strong> Bật trạng thái trực tuyến để có thể nhận đơn giao hàng mới.
+        </div>
+        <form asp-action="ToggleAvailability" method="post" class="d-inline">
+            <input type="hidden" name="returnUrl" value="@Url.Action("Index")" />
+            <button type="submit" class="btn btn-sm btn-success">Bật trực tuyến ngay</button>
+        </form>
+    </div>
+}
+
+<div class="row g-2 g-md-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="stat-tile bg-success-subtle">
+            <div class="stat-num text-success fs-4">@Model.WalletBalance.ToString("N0") đ</div>
+            <div class="stat-label">Số dư ví tài xế</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-tile bg-white border">
+            <div class="stat-num text-dark fs-4">@Model.TodayEarnings.ToString("N0") đ</div>
+            <div class="stat-label">Thu nhập hôm nay</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-tile bg-white border">
+            <div class="stat-num text-dark fs-4">@Model.WeekEarnings.ToString("N0") đ</div>
+            <div class="stat-label">Thu nhập tuần này</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-tile bg-white border">
+            <div class="stat-num text-brand fs-4">@Model.TotalEarnings.ToString("N0") đ</div>
+            <div class="stat-label">Tổng thu nhập (@Model.DeliveredCount đơn)</div>
+        </div>
+    </div>
+</div>
+
 <div class="row g-2 g-md-3 mb-4">
     <div class="col-4"><div class="stat-tile bg-success-subtle"><div class="stat-num text-success">@Model.DeliveredCount</div><div class="stat-label">Đã giao</div></div></div>
     <div class="col-4"><div class="stat-tile bg-primary-subtle"><div class="stat-num text-primary">@Model.DeliveringCount</div><div class="stat-label">Đang giao</div></div></div>

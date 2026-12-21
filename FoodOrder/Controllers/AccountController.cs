@@ -1,6 +1,8 @@
 using FoodOrder.Data;
+using FoodOrder.Infrastructure;
 using FoodOrder.Models.Entities;
 using FoodOrder.Models.Inputs;
+using FoodOrder.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -11,14 +13,27 @@ namespace FoodOrder.Controllers
     // Nhánh làm chức năng tài khoản (Đăng ký, Hồ sơ, Quên mật khẩu...) sẽ thay thế controller này.
     public class AccountController : Controller
     {
+        private static readonly HashSet<string> AllowedPublicRoles = new(StringComparer.Ordinal)
+        {
+            "Customer",
+            "RestaurantOwner",
+            "Driver"
+        };
+
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _env;
 
-        public AccountController(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager, IWebHostEnvironment env)
+        public AccountController(
+            SignInManager<ApplicationUser> signInManager,
+            UserManager<ApplicationUser> userManager,
+            ApplicationDbContext context,
+            IWebHostEnvironment env)
         {
             _signInManager = signInManager;
             _userManager = userManager;
+            _context = context;
             _env = env;
         }
 
@@ -101,6 +116,201 @@ namespace FoodOrder.Controllers
 
         [HttpGet]
         [AllowAnonymous]
+        public IActionResult Register()
+        {
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                return RedirectToAction("Index", "Home");
+            }
+            return View(new RegisterViewModel());
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Register(RegisterViewModel model)
+        {
+            if (!AllowedPublicRoles.Contains(model.Role))
+            {
+                ModelState.AddModelError(nameof(model.Role), "Vai trò được chọn không hợp lệ.");
+            }
+
+            if (model.Role == "Driver")
+            {
+                if (string.IsNullOrWhiteSpace(model.VehicleType))
+                {
+                    ModelState.AddModelError(nameof(model.VehicleType), "Vui lòng chọn loại phương tiện.");
+                }
+                if (string.IsNullOrWhiteSpace(model.LicensePlate))
+                {
+                    ModelState.AddModelError(nameof(model.LicensePlate), "Vui lòng nhập biển số xe.");
+                }
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var email = model.Email.Trim();
+            var existingUser = await _userManager.FindByEmailAsync(email);
+            if (existingUser != null)
+            {
+                ModelState.AddModelError(nameof(model.Email), "Email này đã được sử dụng.");
+                return View(model);
+            }
+
+            var user = new ApplicationUser
+            {
+                UserName = email,
+                Email = email,
+                FullName = model.FullName.Trim(),
+                PhoneNumber = model.PhoneNumber?.Trim(),
+                Address = model.Address?.Trim(),
+                IsActive = true
+            };
+
+            var createResult = await _userManager.CreateAsync(user, model.Password);
+            if (!createResult.Succeeded)
+            {
+                foreach (var error in createResult.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+                return View(model);
+            }
+
+            var roleResult = await _userManager.AddToRoleAsync(user, model.Role);
+            if (!roleResult.Succeeded)
+            {
+                await _userManager.DeleteAsync(user);
+                ModelState.AddModelError(string.Empty, "Không thể gán vai trò cho tài khoản.");
+                return View(model);
+            }
+
+            if (model.Role == "Driver")
+            {
+                _context.DriverProfiles.Add(new DriverProfile
+                {
+                    UserId = user.Id,
+                    VehicleType = model.VehicleType!.Trim(),
+                    LicensePlate = model.LicensePlate!.Trim().ToUpperInvariant(),
+                    IsApproved = false,
+                    IsAvailable = false,
+                    WalletBalance = 0m
+                });
+                await _context.SaveChangesAsync();
+
+                TempData["Message"] = "Đăng ký tài khoản tài xế thành công. Vui lòng đăng nhập và chờ quản trị viên phê duyệt hồ sơ.";
+                return RedirectToAction(nameof(Login));
+            }
+
+            TempData["Message"] = "Đăng ký tài khoản thành công. Vui lòng đăng nhập.";
+            return RedirectToAction(nameof(Login));
+        }
+
+        [HttpGet]
+        [Authorize]
+        public async Task<IActionResult> Manage()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+            {
+                return Challenge();
+            }
+
+            var roles = await _userManager.GetRolesAsync(user);
+            var model = new ManageAccountViewModel
+            {
+                CurrentAvatarUrl = user.AvatarUrl,
+                Email = user.Email ?? string.Empty,
+                FullName = user.FullName,
+                PhoneNumber = user.PhoneNumber,
+                Address = user.Address,
+                Roles = string.Join(", ", roles)
+            };
+
+            return View(model);
+        }
+
+        [HttpPost]
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Manage(ManageAccountViewModel model)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+            {
+                return Challenge();
+            }
+
+            var roles = await _userManager.GetRolesAsync(user);
+            model.CurrentAvatarUrl = user.AvatarUrl;
+            model.Email = user.Email ?? string.Empty;
+            model.Roles = string.Join(", ", roles);
+
+            if (model.AvatarFile != null)
+            {
+                var imgError = ImageUploadHelper.Validate(model.AvatarFile);
+                if (imgError != null)
+                {
+                    ModelState.AddModelError(nameof(model.AvatarFile), imgError);
+                }
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            if (model.AvatarFile != null)
+            {
+                var newAvatarUrl = await ImageUploadHelper.SaveAsync(model.AvatarFile, _env, "avatars");
+                ImageUploadHelper.DeleteIfLocal(user.AvatarUrl, _env);
+                user.AvatarUrl = newAvatarUrl;
+            }
+
+            user.FullName = model.FullName.Trim();
+            user.PhoneNumber = model.PhoneNumber?.Trim();
+            user.Address = model.Address?.Trim();
+
+            var updateResult = await _userManager.UpdateAsync(user);
+            if (!updateResult.Succeeded)
+            {
+                foreach (var error in updateResult.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+                return View(model);
+            }
+
+            if (!string.IsNullOrEmpty(model.NewPassword))
+            {
+                if (string.IsNullOrEmpty(model.CurrentPassword))
+                {
+                    ModelState.AddModelError(nameof(model.CurrentPassword), "Vui lòng nhập mật khẩu hiện tại để đổi mật khẩu.");
+                    return View(model);
+                }
+
+                var passwordResult = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
+                if (!passwordResult.Succeeded)
+                {
+                    foreach (var error in passwordResult.Errors)
+                    {
+                        ModelState.AddModelError(string.Empty, error.Description);
+                    }
+                    return View(model);
+                }
+
+                await _signInManager.RefreshSignInAsync(user);
+            }
+
+            TempData["Message"] = "Cập nhật thông tin tài khoản thành công.";
+            return RedirectToAction(nameof(Manage));
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
         public IActionResult AccessDenied(string? returnUrl)
         {
             ViewData["ReturnUrl"] = returnUrl;
@@ -116,9 +326,17 @@ namespace FoodOrder.Controllers
             }
 
             // Không có returnUrl: đưa về trang chính theo quyền
+            if (await _userManager.IsInRoleAsync(user, "Admin"))
+            {
+                return RedirectToAction("Dashboard", "Admin", new { area = "Admin" });
+            }
             if (await _userManager.IsInRoleAsync(user, "RestaurantOwner"))
             {
                 return RedirectToAction("Index", "Owner");
+            }
+            if (await _userManager.IsInRoleAsync(user, "Driver"))
+            {
+                return RedirectToAction("Index", "Driver");
             }
             if (await _userManager.IsInRoleAsync(user, "Customer"))
             {

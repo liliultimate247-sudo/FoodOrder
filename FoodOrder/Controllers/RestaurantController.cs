@@ -37,7 +37,7 @@ namespace FoodOrder.Controllers
             var menuItems = await _context.MenuItems
                 .AsNoTracking()
                 .Include(m => m.Options)
-                .Where(m => m.RestaurantId == id)
+                .Where(m => m.RestaurantId == id && !m.IsDeleted && m.ApprovalStatus == FoodApprovalStatus.Approved)
                 .OrderBy(m => m.Name)
                 .ToListAsync();
 
@@ -49,6 +49,21 @@ namespace FoodOrder.Controllers
             };
 
             return View(viewModel);
+        }
+
+        // GET /Restaurant/Verified -> Danh sách công khai các quán đã qua kiểm định
+        [HttpGet]
+        public async Task<IActionResult> Verified()
+        {
+            var verifiedCerts = await _context.RestaurantCertifications
+                .AsNoTracking()
+                .Include(rc => rc.Restaurant)
+                .Where(rc => rc.Status == VerificationStatus.Verified
+                    && rc.Restaurant.Status == RestaurantStatus.Approved)
+                .OrderByDescending(rc => rc.ReviewedAt ?? rc.CreatedAt)
+                .ToListAsync();
+
+            return View(verifiedCerts);
         }
     }
 }

@@ -1,257 +1,583 @@
 @model FoodOrder.Models.ViewModels.HomeSearchViewModel
 @{
     ViewData["Title"] = "Trang chủ";
+    ViewData["FullWidth"] = true;
     var hasActiveFilter = !string.IsNullOrEmpty(Model.SearchTerm)
         || !string.IsNullOrEmpty(Model.CuisineType)
         || !string.IsNullOrEmpty(Model.Area)
         || Model.IsOpen.HasValue;
+
+    string CategoryImage(string cuisine, int idx)
+    {
+        var lower = cuisine.ToLowerInvariant();
+        if (lower.Contains("phở") || lower.Contains("bún")) return "/images/menu/pho.jpg";
+        if (lower.Contains("cơm")) return "/images/menu/com-tam.jpg";
+        if (lower.Contains("trà") || lower.Contains("nước")) return "/images/menu/tra-sua.jpg";
+        if (lower.Contains("nhanh") || lower.Contains("burger")) return "/images/sarab/category/2.jpg";
+        if (lower.Contains("mì")) return "/images/menu/mi-y.jpg";
+        return $"/images/sarab/category/{(idx % 6) + 1}.jpg";
+    }
 }
 
-<!-- Hero Section -->
-<section class="hero-banner rounded-4 p-4 p-md-5 mb-4 shadow-sm">
-    <div class="row align-items-center">
-        <div class="col-lg-8">
-            <h1 class="display-6 fw-bold mb-2">Đặt món ngon, giao tận nơi</h1>
-            <p class="lead text-muted mb-4">
-                Khám phá hàng trăm nhà hàng uy tín và món ăn hấp dẫn xung quanh bạn.
-            </p>
-            <form asp-controller="Home" asp-action="Index" method="get" class="row g-2">
-                <input type="hidden" name="cuisineType" value="@Model.CuisineType" />
-                <input type="hidden" name="area" value="@Model.Area" />
-                <input type="hidden" name="isOpen" value="@Model.IsOpen" />
-                <div class="col-sm-9">
-                    <input type="search"
-                           name="searchTerm"
-                           value="@Model.SearchTerm"
-                           class="form-control form-control-lg"
-                           placeholder="Nhập tên nhà hàng hoặc món ăn..."
-                           aria-label="Tìm kiếm nhà hàng hoặc món ăn" />
+<!-- ============================================================
+     SARAB HERO SECTION
+     ============================================================ -->
+<section id="hero">
+    <div class="hs hs1"></div>
+    <div class="hs hs2"></div>
+    <div class="hbgtxt">FOOD</div>
+    <div class="container position-relative">
+        <div class="row align-items-center g-4 g-lg-5">
+            <div class="col-lg-6" data-aos="fade-right">
+                <div class="hbadge">
+                    <div class="hbi"><i class="fas fa-star"></i></div>
+                    <span>Nền tảng Đặt món &amp; Giao hàng nhanh chuẩn vị</span>
                 </div>
-                <div class="col-sm-3 d-grid">
-                    <button type="submit" class="btn btn-brand btn-lg">Tìm kiếm</button>
+                <h1 class="htitle">
+                    Món Ngon <span class="hl">Nóng Hổi</span><br />
+                    Cho Mọi Khoảnh Khắc
+                </h1>
+                <p class="hdesc">
+                    Khám phá hàng chục nhà hàng đối tác đã kiểm định, đặt món nhanh chóng chỉ trong vài chạm và theo dõi tài xế giao tận cửa.
+                </p>
+
+                <!-- Quick Search Bar in Hero -->
+                <form asp-controller="Home" asp-action="Index" method="get" class="mb-4" style="max-width: 500px;">
+                    <div class="input-group input-group-lg rounded-pill p-1 fo-hero-search">
+                        <span class="input-group-text bg-transparent border-0 ps-3 text-brand">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input type="search" name="searchTerm" value="@Model.SearchTerm" class="form-control border-0 bg-transparent shadow-none fs-6"
+                               placeholder="Tìm quán ăn, cơm tấm, bún phở, trà sữa..." />
+                        <button type="submit" class="btn btn-brand rounded-pill px-4">Tìm ngay</button>
+                    </div>
+                </form>
+
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <a href="#restaurants-list" class="btn-red">
+                        <i class="fas fa-utensils"></i>Khám phá nhà hàng
+                    </a>
+                    <a asp-controller="Restaurant" asp-action="Verified" class="btn btn-outline-brand rounded-pill px-4 py-2">
+                        <i class="fas fa-shield-alt me-2"></i>Quán kiểm định
+                    </a>
+                </div>
+
+                <div class="hstats">
+                    <div class="hstat">
+                        <span class="snum">10<em>+</em></span>
+                        <small>Nhà hàng đối tác</small>
+                    </div>
+                    <div class="sdiv"></div>
+                    <div class="hstat">
+                        <span class="snum">20<em>p</em></span>
+                        <small>Giao nhanh trung bình</small>
+                    </div>
+                    <div class="sdiv"></div>
+                    <div class="hstat">
+                        <span class="snum">4.9<em>★</em></span>
+                        <small>Đánh giá khách hàng</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6" data-aos="fade-left">
+                <div id="foHeroStage" class="fo-hero-stage text-center">
+                    <div id="foHeroCircle" class="hcircle" title="Nhấn để đổi món nổi bật">
+                        <img id="foHeroMainImg" src="~/images/sarab/banner-img.jpg" alt="Burger Bò Phô Mai Đặc Biệt" />
+                    </div>
+                    <a href="#restaurants-list" class="fcard fc1" data-parallax="14">
+                        <div class="fcoi r"><i class="fas fa-fire"></i></div>
+                        <div><span class="fcnum">Nóng hổi</span><span class="fcsm">Chế biến ngay khi đặt</span></div>
+                    </a>
+                    <a asp-controller="Restaurant" asp-action="Verified" class="fcard fc2" data-parallax="-12">
+                        <div class="fcoi y"><i class="fas fa-star"></i></div>
+                        <div><span class="fcnum">4.9 / 5</span><span class="fcsm">Quán kiểm định VSATTP</span></div>
+                    </a>
+                    <a asp-controller="Home" asp-action="Index" asp-route-isOpen="true" class="fcard fc3" data-parallax="10">
+                        <div class="fcoi g"><i class="fas fa-motorcycle"></i></div>
+                        <div><span class="fcnum">20 phút</span><span class="fcsm">Xem quán đang mở ngay</span></div>
+                    </a>
+
+                    <div class="mt-3">
+                        <span class="fo-hero-caption">
+                            <i class="fas fa-sparkles text-brand"></i>
+                            <span id="foHeroCaptionText">Burger Bò Phô Mai Đặc Biệt</span>
+                        </span>
+                    </div>
+                    <div class="fo-hero-thumbs" aria-label="Chọn món nổi bật">
+                        <button type="button" class="fo-hero-thumb active" data-img="/images/sarab/banner-img.jpg" data-title="Burger Bò Phô Mai Đặc Biệt" title="Burger Bò Phô Mai Đặc Biệt">
+                            <img src="~/images/sarab/banner-img.jpg" alt="Burger" />
+                        </button>
+                        <button type="button" class="fo-hero-thumb" data-img="/images/menu/com-tam.jpg" data-title="Cơm Tấm Sườn Bì Chả Sài Gòn" title="Cơm Tấm Sườn Bì Chả Sài Gòn">
+                            <img src="~/images/menu/com-tam.jpg" alt="Cơm tấm" />
+                        </button>
+                        <button type="button" class="fo-hero-thumb" data-img="/images/menu/pho.jpg" data-title="Phở Bò Tái Nạm Gia Truyền" title="Phở Bò Tái Nạm Gia Truyền">
+                            <img src="~/images/menu/pho.jpg" alt="Phở bò" />
+                        </button>
+                        <button type="button" class="fo-hero-thumb" data-img="/images/menu/tra-sua.jpg" data-title="Trà Sữa Trân Châu Đường Đen" title="Trà Sữa Trân Châu Đường Đen">
+                            <img src="~/images/menu/tra-sua.jpg" alt="Trà sữa" />
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     SARAB RED MARQUEE STRIP
+     ============================================================ -->
+<div class="mqsec">
+    <div class="mqtrack">
+        <div class="mqitem"><i class="fas fa-circle"></i>Cơm Tấm Sài Gòn</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Phở Bò Gia Truyền</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Bún Thịt Nướng</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Cơm Văn Phòng Nóng Hổi</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Trà Sữa &amp; Đồ Uống Mát Lạnh</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Đồ Ăn Nhanh Giòn Rụm</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Giao Hàng Siêu Tốc</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Cơm Tấm Sài Gòn</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Phở Bò Gia Truyền</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Bún Thịt Nướng</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Cơm Văn Phòng Nóng Hổi</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Trà Sữa &amp; Đồ Uống Mát Lạnh</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Đồ Ăn Nhanh Giòn Rụm</div>
+        <div class="mqitem"><i class="fas fa-circle"></i>Giao Hàng Siêu Tốc</div>
+    </div>
+</div>
+
+<!-- ============================================================
+     SARAB BROWSE BY CATEGORY
+     ============================================================ -->
+@if (Model.AvailableCuisines.Any())
+{
+    <section id="category">
+        <div class="container">
+            <div class="text-center mb-4" data-aos="fade-up">
+                <span class="slbl">Thực đơn đa dạng</span>
+                <h2 class="stitle">Khám phá theo <span>Danh mục</span></h2>
+                <div class="sline"></div>
+            </div>
+            <div class="row g-3 justify-content-center">
+                <div class="col-6 col-sm-4 col-md-3 col-lg-2" data-aos="zoom-in">
+                    <a asp-controller="Home" asp-action="Index"
+                       class="catcard @(string.IsNullOrEmpty(Model.CuisineType) ? "active" : "")">
+                        <img class="catimg" src="~/images/sarab/category/1.jpg" alt="Tất cả" />
+                        <div class="catnm">Tất cả</div>
+                        <div class="catct">Mọi món ngon</div>
+                    </a>
+                </div>
+                @{ var cIdx = 1; }
+                @foreach (var cuisine in Model.AvailableCuisines)
+                {
+                    var isActiveCat = string.Equals(Model.CuisineType, cuisine, StringComparison.OrdinalIgnoreCase);
+                    <div class="col-6 col-sm-4 col-md-3 col-lg-2" data-aos="zoom-in" data-aos-delay="@(cIdx * 50)">
+                        <a asp-controller="Home" asp-action="Index" asp-route-cuisineType="@cuisine"
+                           class="catcard @(isActiveCat ? "active" : "")">
+                            <img class="catimg" src="@CategoryImage(cuisine, cIdx)" alt="@cuisine" />
+                            <div class="catnm">@cuisine</div>
+                            <div class="catct">Khám phá ngay</div>
+                        </a>
+                    </div>
+                    cIdx++;
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<!-- ============================================================
+     MAIN DISCOVERY: FILTER SIDEBAR + RESTAURANTS LIST
+     ============================================================ -->
+<div class="container py-5">
+    <!-- Mobile Filter Button -->
+    <div class="d-flex justify-content-between align-items-center mb-3 d-lg-none">
+        <button class="btn btn-outline-brand btn-sm rounded-pill px-3" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFilterDrawer" aria-controls="mobileFilterDrawer">
+            <i class="fas fa-sliders-h me-1"></i>Bộ lọc @(hasActiveFilter ? "(Đang lọc)" : "")
+        </button>
+        @if (hasActiveFilter)
+        {
+            <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-link text-brand text-decoration-none">Xóa lọc</a>
+        }
+    </div>
+
+    <!-- Mobile Offcanvas Filter Drawer -->
+    <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileFilterDrawer" aria-labelledby="mobileFilterDrawerLabel">
+        <div class="offcanvas-header border-bottom">
+            <h5 class="offcanvas-title fw-bold" id="mobileFilterDrawerLabel">Bộ lọc tìm kiếm</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Đóng"></button>
+        </div>
+        <div class="offcanvas-body">
+            <form asp-controller="Home" asp-action="Index" method="get" class="d-flex flex-column gap-3">
+                <input type="hidden" name="searchTerm" value="@Model.SearchTerm" />
+                <div>
+                    <label for="mCuisineType" class="form-label fw-semibold small text-muted">Loại ẩm thực</label>
+                    <select id="mCuisineType" name="cuisineType" class="form-select">
+                        <option value="">Tất cả ẩm thực</option>
+                        @foreach (var cuisine in Model.AvailableCuisines)
+                        {
+                            <option value="@cuisine" selected="@(Model.CuisineType == cuisine)">@cuisine</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="mArea" class="form-label fw-semibold small text-muted">Khu vực</label>
+                    <select id="mArea" name="area" class="form-select">
+                        <option value="">Tất cả khu vực</option>
+                        @foreach (var areaItem in Model.AvailableAreas)
+                        {
+                            <option value="@areaItem" selected="@(Model.Area == areaItem)">@areaItem</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="mIsOpen" class="form-label fw-semibold small text-muted">Trạng thái</label>
+                    <select id="mIsOpen" name="isOpen" class="form-select">
+                        <option value="" selected="@(!Model.IsOpen.HasValue)">Tất cả</option>
+                        <option value="true" selected="@(Model.IsOpen == true)">Đang mở cửa</option>
+                        <option value="false" selected="@(Model.IsOpen == false)">Đang đóng cửa</option>
+                    </select>
+                </div>
+                <div class="d-grid gap-2 pt-2">
+                    <button type="submit" class="btn btn-brand rounded-pill">Áp dụng bộ lọc</button>
+                    @if (hasActiveFilter)
+                    {
+                        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary rounded-pill">Xóa tất cả</a>
+                    }
                 </div>
             </form>
         </div>
     </div>
-</section>
 
-<!-- Filter Section -->
-<section class="card border-0 shadow-sm rounded-4 mb-4">
-    <div class="card-body p-3 p-md-4">
-        <form asp-controller="Home" asp-action="Index" method="get" class="row g-3 align-items-end">
-            <input type="hidden" name="searchTerm" value="@Model.SearchTerm" />
-
-            <div class="col-md-3">
-                <label for="cuisineType" class="form-label fw-semibold small text-muted">Loại ẩm thực</label>
-                <select id="cuisineType" name="cuisineType" class="form-select">
-                    <option value="">Tất cả ẩm thực</option>
-                    @foreach (var cuisine in Model.AvailableCuisines)
+    <!-- Two-Column Layout: Left Filter Sidebar + Right Content -->
+    <div class="row g-4 align-items-start">
+        <aside class="col-lg-3 d-none d-lg-block fo-filter-sidebar">
+            <div class="fo-sidebar-card">
+                <div class="fo-sidebar-head d-flex justify-content-between align-items-center">
+                    <h2 class="h6 fw-bold mb-0"><i class="fas fa-sliders-h text-brand me-2"></i>Bộ lọc tinh chỉnh</h2>
+                    @if (hasActiveFilter)
                     {
-                        <option value="@cuisine" selected="@(Model.CuisineType == cuisine)">@cuisine</option>
+                        <a asp-controller="Home" asp-action="Index" class="small text-brand text-decoration-none fw-semibold">Xóa lọc</a>
                     }
-                </select>
-            </div>
+                </div>
+                <form asp-controller="Home" asp-action="Index" method="get" class="p-3 p-xl-4 d-flex flex-column gap-3">
+                    <input type="hidden" name="searchTerm" value="@Model.SearchTerm" />
 
-            <div class="col-md-3">
-                <label for="area" class="form-label fw-semibold small text-muted">Khu vực</label>
-                <select id="area" name="area" class="form-select">
-                    <option value="">Tất cả khu vực</option>
-                    @foreach (var areaItem in Model.AvailableAreas)
-                    {
-                        <option value="@areaItem" selected="@(Model.Area == areaItem)">@areaItem</option>
-                    }
-                </select>
-            </div>
+                    <div>
+                        <label for="cuisineType" class="form-label fw-semibold small text-muted">Loại ẩm thực</label>
+                        <select id="cuisineType" name="cuisineType" class="form-select form-select-sm rounded-3">
+                            <option value="">Tất cả ẩm thực</option>
+                            @foreach (var cuisine in Model.AvailableCuisines)
+                            {
+                                <option value="@cuisine" selected="@(Model.CuisineType == cuisine)">@cuisine</option>
+                            }
+                        </select>
+                    </div>
 
-            <div class="col-md-3">
-                <label for="isOpen" class="form-label fw-semibold small text-muted">Trạng thái</label>
-                <select id="isOpen" name="isOpen" class="form-select">
-                    <option value="" selected="@(!Model.IsOpen.HasValue)">Tất cả</option>
-                    <option value="true" selected="@(Model.IsOpen == true)">Đang mở cửa</option>
-                    <option value="false" selected="@(Model.IsOpen == false)">Đang đóng cửa</option>
-                </select>
-            </div>
+                    <div>
+                        <label for="area" class="form-label fw-semibold small text-muted">Khu vực</label>
+                        <select id="area" name="area" class="form-select form-select-sm rounded-3">
+                            <option value="">Tất cả khu vực</option>
+                            @foreach (var areaItem in Model.AvailableAreas)
+                            {
+                                <option value="@areaItem" selected="@(Model.Area == areaItem)">@areaItem</option>
+                            }
+                        </select>
+                    </div>
 
-            <div class="col-md-3 d-flex gap-2">
-                <button type="submit" class="btn btn-brand flex-grow-1">Áp dụng</button>
-                @if (hasActiveFilter)
-                {
-                    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Xóa lọc</a>
-                }
-            </div>
-        </form>
-    </div>
-</section>
+                    <div>
+                        <label for="isOpen" class="form-label fw-semibold small text-muted">Trạng thái</label>
+                        <select id="isOpen" name="isOpen" class="form-select form-select-sm rounded-3">
+                            <option value="" selected="@(!Model.IsOpen.HasValue)">Tất cả</option>
+                            <option value="true" selected="@(Model.IsOpen == true)">Đang mở cửa</option>
+                            <option value="false" selected="@(Model.IsOpen == false)">Đang đóng cửa</option>
+                        </select>
+                    </div>
 
-@if (!Model.Restaurants.Any() && !Model.MenuItems.Any())
-{
-    <!-- Empty State -->
-    <div class="text-center bg-white rounded-4 p-5 shadow-sm">
-        <h2 class="h4 fw-bold mb-2">Không tìm thấy kết quả phù hợp</h2>
-        <p class="text-muted mb-4">
-            Thử thay đổi từ khóa tìm kiếm hoặc xóa bộ lọc để xem tất cả nhà hàng đang hoạt động.
-        </p>
-        <a asp-controller="Home" asp-action="Index" class="btn btn-brand px-4">Xóa bộ lọc</a>
-    </div>
-}
-else
-{
-    <!-- Restaurants Section -->
-    <section class="mb-5">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="h4 fw-bold mb-0">Nhà hàng nổi bật</h2>
-            @if (hasActiveFilter)
+                    <div class="d-grid pt-1">
+                        <button type="submit" class="btn btn-brand btn-sm rounded-pill py-2 fw-semibold">
+                            <i class="fas fa-filter me-1"></i>Áp dụng bộ lọc
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </aside>
+
+        <div class="col-lg-9">
+            @if (!Model.Restaurants.Any() && !Model.MenuItems.Any())
             {
-                <span class="text-muted small">Trang @Model.Page / @(Model.TotalPages == 0 ? 1 : Model.TotalPages)</span>
+                <div class="text-center bg-white rounded-4 p-5 shadow-sm border">
+                    <i class="fas fa-utensils fa-2x text-brand mb-3"></i>
+                    <h2 class="h4 fw-bold mb-2">Không tìm thấy kết quả phù hợp</h2>
+                    <p class="text-muted mb-4">
+                        Thử thay đổi từ khóa tìm kiếm hoặc xóa bộ lọc để xem tất cả nhà hàng đang hoạt động.
+                    </p>
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-brand rounded-pill px-4">Xóa bộ lọc</a>
+                </div>
+            }
+            else
+            {
+                <!-- Restaurants Section -->
+                <section id="restaurants-list" class="mb-5">
+                    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+                        <div>
+                            <span class="slbl">Đặt ngay hôm nay</span>
+                            <h2 class="stitle mb-0">Nhà hàng <span>Nổi bật</span></h2>
+                            <div class="sline lft mb-0 mt-2"></div>
+                        </div>
+                        @if (hasActiveFilter)
+                        {
+                            <span class="badge bg-white text-dark border px-3 py-2 rounded-pill">
+                                Trang @Model.Page / @(Model.TotalPages == 0 ? 1 : Model.TotalPages)
+                            </span>
+                        }
+                    </div>
+
+                    @if (Model.Restaurants.Any())
+                    {
+                        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+                            @{ var rIdx = 0; }
+                            @foreach (var restaurant in Model.Restaurants)
+                            {
+                                var fallbackImg = $"/images/sarab/category/{(rIdx % 6) + 1}.jpg";
+                                var rImg = string.IsNullOrEmpty(restaurant.ImageUrl) ? fallbackImg : restaurant.ImageUrl;
+                                var rUrl = Url.Action("Details", "Restaurant", new { id = restaurant.Id });
+                                rIdx++;
+                                <div class="col" data-aos="fade-up">
+                                    <div class="card h-100 border-0 shadow-sm rounded-4 restaurant-card overflow-hidden">
+                                        <div class="fo-card-media">
+                                            <a href="@rUrl" class="d-block">
+                                                <img src="@rImg" class="card-img-top restaurant-card-img" alt="@restaurant.Name" />
+                                            </a>
+                                            <button type="button"
+                                                    class="fo-fav-btn position-absolute top-0 start-0 m-3"
+                                                    data-fav-key="rest-@restaurant.Id"
+                                                    data-fav-type="restaurant"
+                                                    data-fav-name="@restaurant.Name"
+                                                    data-fav-sub="@restaurant.CuisineType · @restaurant.Area"
+                                                    data-fav-img="@rImg"
+                                                    data-fav-url="@rUrl"
+                                                    title="Lưu vào yêu thích"
+                                                    aria-label="Yêu thích @restaurant.Name">
+                                                <i class="far fa-heart"></i>
+                                            </button>
+                                            <span class="badge rounded-pill position-absolute top-0 end-0 m-3 @(restaurant.IsOpen ? "bg-success" : "bg-secondary")">
+                                                @if (restaurant.IsOpen)
+                                                {
+                                                    <span class="fo-live-pulse me-1"></span>
+                                                }
+                                                @(restaurant.IsOpen ? "Đang mở cửa" : "Đóng cửa")
+                                            </span>
+                                            <div class="fo-card-overlay-bar">
+                                                <span class="small text-white fw-semibold"><i class="fas fa-clock me-1 text-warning"></i>~20 phút</span>
+                                                <a href="@rUrl" class="btn btn-sm btn-brand rounded-pill px-3 py-1" style="font-size: 0.76rem;">
+                                                    Đặt ngay <i class="fas fa-arrow-right ms-1"></i>
+                                                </a>
+                                            </div>
+                                        </div>
+
+                                        <div class="card-body d-flex flex-column p-3">
+                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                                <h3 class="h5 fw-bold mb-0 text-truncate" title="@restaurant.Name">
+                                                    <a href="@rUrl" class="text-decoration-none text-dark">@restaurant.Name</a>
+                                                </h3>
+                                                <span class="badge rounded-pill flex-shrink-0" style="background: rgba(246,166,35,0.18); color: #b56c00;">
+                                                    <i class="fas fa-star me-1"></i>@restaurant.AverageRating.ToString("0.0")
+                                                </span>
+                                            </div>
+
+                                            <div class="d-flex flex-wrap gap-1 mb-2 mt-1">
+                                                <span class="fo-meta-chip"><i class="fas fa-utensils text-brand"></i>@restaurant.CuisineType</span>
+                                                <span class="fo-meta-chip"><i class="fas fa-map-marker-alt text-brand"></i>@restaurant.Area</span>
+                                            </div>
+
+                                            <p class="card-text text-muted small flex-grow-1 mb-3">
+                                                @(string.IsNullOrWhiteSpace(restaurant.Description) ? "Đồ ăn tươi ngon mỗi ngày, giao nhanh tận cửa." : restaurant.Description)
+                                            </p>
+
+                                            <div class="pt-2 border-top border-light-subtle">
+                                                <a href="@rUrl" class="btn btn-outline-brand rounded-pill w-100">
+                                                    Xem thực đơn <i class="fas fa-arrow-right ms-1"></i>
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-light border rounded-4">
+                            Không có nhà hàng nào khớp trực tiếp với bộ lọc hiện tại.
+                        </div>
+                    }
+
+                    <!-- Pagination -->
+                    @if (Model.TotalPages > 1)
+                    {
+                        <nav aria-label="Phân trang danh sách nhà hàng" class="mt-4">
+                            <ul class="pagination justify-content-center">
+                                <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                                    <a class="page-link"
+                                       asp-controller="Home" asp-action="Index"
+                                       asp-route-searchTerm="@Model.SearchTerm"
+                                       asp-route-cuisineType="@Model.CuisineType"
+                                       asp-route-area="@Model.Area"
+                                       asp-route-isOpen="@Model.IsOpen"
+                                       asp-route-page="@(Model.Page - 1)">
+                                        Trang trước
+                                    </a>
+                                </li>
+
+                                @for (int i = 1; i <= Model.TotalPages; i++)
+                                {
+                                    <li class="page-item @(i == Model.Page ? "active" : "")">
+                                        <a class="page-link"
+                                           asp-controller="Home" asp-action="Index"
+                                           asp-route-searchTerm="@Model.SearchTerm"
+                                           asp-route-cuisineType="@Model.CuisineType"
+                                           asp-route-area="@Model.Area"
+                                           asp-route-isOpen="@Model.IsOpen"
+                                           asp-route-page="@i">
+                                            @i
+                                        </a>
+                                    </li>
+                                }
+
+                                <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                                    <a class="page-link"
+                                       asp-controller="Home" asp-action="Index"
+                                       asp-route-searchTerm="@Model.SearchTerm"
+                                       asp-route-cuisineType="@Model.CuisineType"
+                                       asp-route-area="@Model.Area"
+                                       asp-route-isOpen="@Model.IsOpen"
+                                       asp-route-page="@(Model.Page + 1)">
+                                        Trang tiếp theo
+                                    </a>
+                                </li>
+                            </ul>
+                        </nav>
+                    }
+                </section>
+
+                <!-- Matching MenuItems Section -->
+                @if (Model.MenuItems.Any())
+                {
+                    <section class="mb-4">
+                        <h2 class="h4 fw-bold mb-3">Món ăn phù hợp với "@Model.SearchTerm"</h2>
+                        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+                            @foreach (var item in Model.MenuItems)
+                            {
+                                var mImg = string.IsNullOrEmpty(item.ImageUrl) ? "/images/sarab/menu/1.jpg" : item.ImageUrl;
+                                var mUrl = Url.Action("Details", "Food", new { id = item.Id });
+                                <div class="col">
+                                    <div class="card h-100 border-0 shadow-sm rounded-4 fo-dish-card overflow-hidden">
+                                        <div class="fo-card-media">
+                                            <a href="@mUrl" class="d-block">
+                                                <img src="@mImg" class="card-img-top menu-card-img" alt="@item.Name" />
+                                            </a>
+                                            <button type="button"
+                                                    class="fo-fav-btn position-absolute top-0 end-0 m-2"
+                                                    data-fav-key="food-@item.Id"
+                                                    data-fav-type="food"
+                                                    data-fav-name="@item.Name"
+                                                    data-fav-sub="@item.Price.ToString("N0") đ"
+                                                    data-fav-img="@mImg"
+                                                    data-fav-url="@mUrl"
+                                                    title="Yêu thích món này"
+                                                    aria-label="Yêu thích @item.Name">
+                                                <i class="far fa-heart"></i>
+                                            </button>
+                                            <div class="fo-card-overlay-bar">
+                                                <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-1 fo-quick-view-btn" data-food-id="@item.Id" style="font-size: 0.74rem;">
+                                                    <i class="fas fa-eye me-1 text-brand"></i>Xem nhanh
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="card-body d-flex flex-column p-3">
+                                            <h3 class="h6 fw-bold mb-1 text-truncate" title="@item.Name">
+                                                <a href="@mUrl" class="text-decoration-none text-dark">@item.Name</a>
+                                            </h3>
+                                            <div class="text-brand fw-bold mb-2">@item.Price.ToString("N0") đ</div>
+                                            <div class="small text-muted mb-3 text-truncate">
+                                                <i class="fas fa-store me-1"></i>@item.Restaurant.Name
+                                            </div>
+                                            <div class="d-flex gap-2 mt-auto">
+                                                <button type="button" class="btn btn-sm btn-brand rounded-pill flex-grow-1 fo-quick-view-btn" data-food-id="@item.Id">
+                                                    <i class="fas fa-shopping-bag me-1"></i>Đặt nhanh
+                                                </button>
+                                                <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@item.RestaurantId"
+                                                   class="btn btn-sm btn-outline-brand rounded-pill" title="Đến nhà hàng">
+                                                    <i class="fas fa-store"></i>
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
             }
         </div>
+    </div>
 
-        @if (Model.Restaurants.Any())
-        {
-            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
-                @foreach (var restaurant in Model.Restaurants)
-                {
-                    <div class="col">
-                        <div class="card h-100 border-0 shadow-sm rounded-4 restaurant-card overflow-hidden">
-                            <div class="position-relative">
-                                @if (!string.IsNullOrEmpty(restaurant.ImageUrl))
-                                {
-                                    <img src="@restaurant.ImageUrl" class="card-img-top restaurant-card-img" alt="@restaurant.Name" />
-                                }
-                                else
-                                {
-                                    <div class="restaurant-card-img bg-secondary-subtle d-flex align-items-center justify-content-center text-muted fw-semibold">
-                                        @restaurant.Name
-                                    </div>
-                                }
-                                <span class="badge position-absolute top-0 end-0 m-3 @(restaurant.IsOpen ? "bg-success" : "bg-secondary")">
-                                    @(restaurant.IsOpen ? "Đang mở cửa" : "Đóng cửa")
-                                </span>
-                            </div>
-
-                            <div class="card-body d-flex flex-column p-3">
-                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                    <h3 class="h5 fw-bold mb-0 text-truncate" title="@restaurant.Name">@restaurant.Name</h3>
-                                    <span class="badge bg-warning text-dark flex-shrink-0">
-                                        ★ @restaurant.AverageRating.ToString("0.0")
-                                    </span>
-                                </div>
-
-                                <div class="small text-muted mb-2">
-                                    <span>@restaurant.CuisineType</span> &bull; <span>@restaurant.Area</span>
-                                </div>
-
-                                <p class="card-text text-muted small flex-grow-1 mb-3">
-                                    @(string.IsNullOrWhiteSpace(restaurant.Description) ? "Chưa có mô tả." : restaurant.Description)
-                                </p>
-
-                                <a asp-controller="Restaurant"
-                                   asp-action="Details"
-                                   asp-route-id="@restaurant.Id"
-                                   class="btn btn-outline-brand w-100">
-                                    Xem chi tiết
-                                </a>
+    <!-- ============================================================
+         SARAB ABOUT / PARTNER STORY SECTION
+         ============================================================ -->
+    <section class="sarab-about p-4 p-md-5 mt-5" data-aos="fade-up">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-5">
+                <div class="astack">
+                    <div class="amain">
+                        <img src="~/images/sarab/about1.jpg" alt="FoodOrder Kitchen" />
+                    </div>
+                    <div class="asm">
+                        <img src="~/images/sarab/about2.jpg" alt="Fresh Dish" />
+                    </div>
+                    <div class="aexp">
+                        <span class="anum">100%</span>
+                        <small>Kiểm định<br />chất lượng</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <span class="slbl">Câu chuyện FoodOrder</span>
+                <h2 class="stitle">Kết nối <span>Ẩm thực</span>, Chủ quán &amp; Tài xế</h2>
+                <div class="sline lft"></div>
+                <p class="text-muted mb-4">
+                    FoodOrder xây dựng hệ sinh thái giao đồ ăn minh bạch: nhà hàng được kiểm định VSATTP, thực khách đặt món &amp; theo dõi trạng thái trực tiếp, và tài xế nhận đơn linh hoạt với thu nhập rõ ràng.
+                </p>
+                <div class="row g-3 mb-4">
+                    <div class="col-sm-6">
+                        <div class="fo-feature-mini h-100 d-flex align-items-start gap-3">
+                            <div class="fcoi r flex-shrink-0"><i class="fas fa-store"></i></div>
+                            <div>
+                                <div class="fw-bold small">Dành cho Chủ quán</div>
+                                <div class="text-muted small">Quản lý thực đơn, nhận đơn &amp; doanh thu trực quan.</div>
                             </div>
                         </div>
                     </div>
-                }
+                    <div class="col-sm-6">
+                        <div class="fo-feature-mini h-100 d-flex align-items-start gap-3">
+                            <div class="fcoi g flex-shrink-0"><i class="fas fa-motorcycle"></i></div>
+                            <div>
+                                <div class="fw-bold small">Dành cho Tài xế</div>
+                                <div class="text-muted small">Chủ động trực tuyến, nhận đơn công bằng &amp; ví thu nhập minh bạch.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="Account" asp-action="Register" class="btn-red">
+                        <i class="fas fa-handshake"></i>Trở thành đối tác ngay
+                    </a>
+                    <a asp-controller="Home" asp-action="PartnerProcess" class="btn btn-outline-brand rounded-pill px-4 py-2">
+                        Xem quy trình hợp tác
+                    </a>
+                </div>
             </div>
-        }
-        else
-        {
-            <div class="alert alert-light border rounded-4">
-                Không có nhà hàng nào khớp trực tiếp với bộ lọc hiện tại.
-            </div>
-        }
-
-        <!-- Pagination -->
-        @if (Model.TotalPages > 1)
-        {
-            <nav aria-label="Phân trang danh sách nhà hàng" class="mt-4">
-                <ul class="pagination justify-content-center">
-                    <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
-                        <a class="page-link"
-                           asp-controller="Home"
-                           asp-action="Index"
-                           asp-route-searchTerm="@Model.SearchTerm"
-                           asp-route-cuisineType="@Model.CuisineType"
-                           asp-route-area="@Model.Area"
-                           asp-route-isOpen="@Model.IsOpen"
-                           asp-route-page="@(Model.Page - 1)">
-                            Trang trước
-                        </a>
-                    </li>
-
-                    @for (int i = 1; i <= Model.TotalPages; i++)
-                    {
-                        <li class="page-item @(i == Model.Page ? "active" : "")">
-                            <a class="page-link"
-                               asp-controller="Home"
-                               asp-action="Index"
-                               asp-route-searchTerm="@Model.SearchTerm"
-                               asp-route-cuisineType="@Model.CuisineType"
-                               asp-route-area="@Model.Area"
-                               asp-route-isOpen="@Model.IsOpen"
-                               asp-route-page="@i">
-                                @i
-                            </a>
-                        </li>
-                    }
-
-                    <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
-                        <a class="page-link"
-                           asp-controller="Home"
-                           asp-action="Index"
-                           asp-route-searchTerm="@Model.SearchTerm"
-                           asp-route-cuisineType="@Model.CuisineType"
-                           asp-route-area="@Model.Area"
-                           asp-route-isOpen="@Model.IsOpen"
-                           asp-route-page="@(Model.Page + 1)">
-                            Trang tiếp theo
-                        </a>
-                    </li>
-                </ul>
-            </nav>
-        }
+        </div>
     </section>
-
-    <!-- Matching MenuItems Section -->
-    @if (Model.MenuItems.Any())
-    {
-        <section class="mb-4">
-            <h2 class="h4 fw-bold mb-3">Món ăn phù hợp với "@Model.SearchTerm"</h2>
-            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
-                @foreach (var item in Model.MenuItems)
-                {
-                    <div class="col">
-                        <div class="card h-100 border-0 shadow-sm rounded-4 restaurant-card overflow-hidden">
-                            @if (!string.IsNullOrEmpty(item.ImageUrl))
-                            {
-                                <img src="@item.ImageUrl" class="card-img-top menu-card-img" alt="@item.Name" />
-                            }
-                            else
-                            {
-                                <div class="menu-card-img bg-secondary-subtle d-flex align-items-center justify-content-center text-muted small fw-semibold">
-                                    @item.Name
-                                </div>
-                            }
-                            <div class="card-body d-flex flex-column p-3">
-                                <h3 class="h6 fw-bold mb-1 text-truncate" title="@item.Name">@item.Name</h3>
-                                <div class="text-brand fw-bold mb-2">@item.Price.ToString("N0") đ</div>
-                                <div class="small text-muted mb-3 text-truncate">
-                                    Quán: @item.Restaurant.Name
-                                </div>
-                                <a asp-controller="Restaurant"
-                                   asp-action="Details"
-                                   asp-route-id="@item.RestaurantId"
-                                   class="btn btn-sm btn-outline-brand mt-auto">
-                                    Đến nhà hàng
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                }
-            </div>
-        </section>
-    }
-}
+</div>

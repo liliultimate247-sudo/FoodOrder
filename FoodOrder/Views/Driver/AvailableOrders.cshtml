@@ -1,7 +1,33 @@
 @model List<DriverOrderCardViewModel>
-@{ ViewData["Title"] = "Đơn có thể nhận"; }
+@{
+    ViewData["Title"] = "Đơn có thể nhận";
+    var isAvailable = ViewData["DriverIsAvailable"] as bool? == true;
+    var activeCount = ViewData["ActiveOrderCount"] as int? ?? 0;
+    var maxActive = ViewData["MaxActiveDeliveries"] as int? ?? 3;
+}
 <partial name="_DriverNav" />
-<h1 class="h4 fw-bold mb-3">Đơn có thể nhận <span class="badge bg-secondary-subtle text-dark">@Model.Count</span></h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0">Đơn có thể nhận <span class="badge bg-secondary-subtle text-dark">@Model.Count</span></h1>
+    <span class="small text-muted">Đang phụ trách: <strong>@activeCount / @maxActive</strong> đơn</span>
+</div>
+
+@if (!isAvailable)
+{
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 rounded-4 mb-3">
+        <span>Bạn đang ở trạng thái <strong>Ngoại tuyến</strong> nên tạm thời chưa thể bấm nhận đơn.</span>
+        <form asp-action="ToggleAvailability" method="post" class="d-inline">
+            <input type="hidden" name="returnUrl" value="@Url.Action("AvailableOrders")" />
+            <button type="submit" class="btn btn-sm btn-success">Bật trực tuyến</button>
+        </form>
+    </div>
+}
+else if (activeCount >= maxActive)
+{
+    <div class="alert alert-info rounded-4 mb-3">
+        Bạn đã đạt giới hạn tối đa <strong>@maxActive đơn</strong> đang hoạt động cùng lúc. Hãy hoàn thành đơn hiện tại trong mục <a asp-action="MyDeliveries" class="alert-link">Đơn đang giao</a> trước khi nhận thêm.
+    </div>
+}
+
 @if (Model.Any()) { <partial name="_OrderGrid" model="Model" /> }
 else { <div class="empty-box">Hiện chưa có đơn nào sẵn sàng để giao.</div> }
 @section Scripts { <script src="~/js/driver.js" asp-append-version="true"></script> }

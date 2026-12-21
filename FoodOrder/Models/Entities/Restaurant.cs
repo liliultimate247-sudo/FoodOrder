@@ -29,4 +29,5 @@ public class Restaurant
     public ICollection<Order> Orders { get; set; } = new List<Order>();
     public ICollection<Voucher> Vouchers { get; set; } = new List<Voucher>();
     public ICollection<Review> Reviews { get; set; } = new List<Review>();
+    public ICollection<RestaurantCertification> Certifications { get; set; } = new List<RestaurantCertification>();
 }

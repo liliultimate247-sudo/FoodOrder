@@ -117,3 +117,56 @@ public class MenuItemInput
 
     public string? CurrentImageUrl { get; set; }
 }
+
+
+public class BulkMenuItemRowInput
+{
+    [Required(ErrorMessage = "Vui lòng nhập tên món")]
+    [StringLength(200)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Vui lòng chọn danh mục")]
+    public int? CategoryId { get; set; }
+
+    [Required(ErrorMessage = "Vui lòng nhập giá")]
+    [Range(1000, 100_000_000, ErrorMessage = "Giá từ 1.000 đ đến 100.000.000 đ")]
+    public decimal? Price { get; set; }
+
+    [StringLength(1000)]
+    public string? Description { get; set; }
+
+    public bool IsAvailable { get; set; } = true;
+}
+
+public class BulkMenuItemInput
+{
+    public List<BulkMenuItemRowInput> Items { get; set; } = new() { new BulkMenuItemRowInput() };
+}
+
+public class CertificationInput
+{
+    [Required(ErrorMessage = "Vui lòng nhập số giấy phép kinh doanh")]
+    [StringLength(100)]
+    [Display(Name = "Số giấy phép kinh doanh")]
+    public string BusinessLicenseNumber { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Vui lòng nhập số chứng nhận ATTP")]
+    [StringLength(100)]
+    [Display(Name = "Số chứng nhận VSATTP")]
+    public string FoodSafetyCertNumber { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Chọn ngày cấp")]
+    [DataType(DataType.Date)]
+    [Display(Name = "Ngày cấp")]
+    public DateTime IssuedDate { get; set; } = DateTime.Today;
+
+    [Required(ErrorMessage = "Chọn ngày hết hạn")]
+    [DataType(DataType.Date)]
+    [Display(Name = "Ngày hết hạn")]
+    public DateTime ExpiryDate { get; set; } = DateTime.Today.AddYears(1);
+
+    [Display(Name = "Tài liệu chứng nhận (.jpg, .png, .webp, .pdf <= 5MB)")]
+    public IFormFile? DocumentFile { get; set; }
+
+    public string? CurrentDocumentUrl { get; set; }
+}

@@ -1,0 +1,102 @@
+@model FoodOrder.Models.Inputs.BulkMenuItemInput
+@{
+    ViewData["Title"] = "Đăng ký nhiều món ăn";
+    ViewData["OwnerTab"] = "bulk";
+    var categories = ViewData["Categories"] as List<FoodOrder.Models.Entities.Category> ?? new();
+}
+
+<partial name="_OwnerNav" />
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h1 class="h4 fw-bold mb-1">@ViewData["Title"]</h1>
+                <p class="text-muted small mb-0">Các món ăn mới đăng ký sẽ tự động ở trạng thái Chờ duyệt để Admin kiểm tra.</p>
+            </div>
+            <button type="button" id="btnAddRow" class="btn btn-sm btn-outline-dark">+ Thêm dòng món</button>
+        </div>
+
+        <form asp-action="BulkCreateMenuItems" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="table-responsive">
+                <table class="table align-middle" id="bulkTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tên món</th>
+                            <th>Danh mục</th>
+                            <th>Giá (đ)</th>
+                            <th>Mô tả</th>
+                            <th class="text-center">Còn món</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < Model.Items.Count; i++)
+                        {
+                            <tr class="bulk-row">
+                                <td><input name="Items[@i].Name" value="@Model.Items[i].Name" class="form-control form-control-sm" required /></td>
+                                <td>
+                                    <select name="Items[@i].CategoryId" class="form-select form-select-sm" required>
+                                        @foreach (var c in categories)
+                                        {
+                                            <option value="@c.Id" selected="@(Model.Items[i].CategoryId == c.Id)">@c.Name</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td><input name="Items[@i].Price" value="@Model.Items[i].Price" type="number" min="1000" step="1000" class="form-control form-control-sm" required /></td>
+                                <td><input name="Items[@i].Description" value="@Model.Items[i].Description" class="form-control form-control-sm" /></td>
+                                <td class="text-center">
+                                    <input type="checkbox" name="Items[@i].IsAvailable" value="true" class="form-check-input" checked="@Model.Items[i].IsAvailable" />
+                                </td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-danger btn-remove-row">&times;</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex gap-2 mt-3">
+                <button type="submit" class="btn btn-brand px-4">Gửi duyệt danh sách món</button>
+                <a asp-action="Menu" class="btn btn-outline-secondary">Quay lại thực đơn</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const tbody = document.querySelector('#bulkTable tbody');
+            const btnAdd = document.getElementById('btnAddRow');
+            if (!tbody || !btnAdd) return;
+
+            function reindex() {
+                tbody.querySelectorAll('tr.bulk-row').forEach((tr, idx) => {
+                    tr.querySelectorAll('input, select').forEach(el => {
+                        if (el.name) el.name = el.name.replace(/Items\[\d+\]/, `Items[${idx}]`);
+                    });
+                });
+            }
+
+            btnAdd.addEventListener('click', () => {
+                const first = tbody.querySelector('tr.bulk-row');
+                if (!first) return;
+                const clone = first.cloneNode(true);
+                clone.querySelectorAll('input[type="text"], input[type="number"]').forEach(i => i.value = '');
+                tbody.appendChild(clone);
+                reindex();
+            });
+
+            tbody.addEventListener('click', (e) => {
+                if (e.target.classList.contains('btn-remove-row') && tbody.querySelectorAll('tr.bulk-row').length > 1) {
+                    e.target.closest('tr').remove();
+                    reindex();
+                }
+            });
+        })();
+    </script>
+}

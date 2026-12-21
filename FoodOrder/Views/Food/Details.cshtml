@@ -1,0 +1,248 @@
+@model FoodOrder.Models.ViewModels.FoodDetailViewModel
+@{
+    ViewData["Title"] = Model.MenuItem.Name;
+    var item = Model.MenuItem;
+    var restaurant = Model.Restaurant;
+    var canOrder = item.IsAvailable && restaurant.IsOpen;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item">
+            <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-brand">Trang chủ</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-brand">Nhà hàng</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@restaurant.Id" class="text-decoration-none text-brand">@restaurant.Name</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">@item.Name</li>
+    </ol>
+</nav>
+
+<!-- Main Food Information Section -->
+<section class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 bg-white">
+    <div class="row g-0">
+        <!-- Left Column: Large Food Image -->
+        <div class="col-md-5 col-lg-5 fo-card-media d-flex align-items-center justify-content-center">
+            @{
+                var foodImg = string.IsNullOrEmpty(item.ImageUrl) ? "/images/sarab/menu/1.jpg" : item.ImageUrl;
+                var foodUrl = Url.Action("Details", "Food", new { id = item.Id });
+            }
+            <img src="@foodImg" alt="@item.Name" class="w-100 h-100 object-fit-cover" style="min-height: 320px; max-height: 460px;" />
+            <button type="button"
+                    class="fo-fav-btn position-absolute top-0 start-0 m-3"
+                    data-fav-key="food-@item.Id"
+                    data-fav-type="food"
+                    data-fav-name="@item.Name"
+                    data-fav-sub="@item.Price.ToString("N0") đ"
+                    data-fav-img="@foodImg"
+                    data-fav-url="@foodUrl"
+                    title="Yêu thích món này"
+                    aria-label="Yêu thích @item.Name">
+                <i class="far fa-heart"></i>
+            </button>
+        </div>
+
+        <!-- Right Column: Food Info & Add to Cart -->
+        <div class="col-md-7 col-lg-7">
+            <div class="card-body p-4 p-lg-5 d-flex flex-column h-100">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="badge bg-light text-dark border">@Model.Category.Name</span>
+                    @if (item.IsAvailable)
+                    {
+                        <span class="badge bg-success">Còn món</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-danger">Hết món</span>
+                    }
+                    @if (!restaurant.IsOpen)
+                    {
+                        <span class="badge bg-secondary">Quán đang đóng cửa</span>
+                    }
+                </div>
+
+                <h1 class="h3 fw-bold mb-2">@item.Name</h1>
+
+                <div class="d-flex flex-wrap align-items-center gap-3 text-muted small mb-3">
+                    <span>
+                        <strong class="text-warning">★ @Model.AverageRating.ToString("0.0")</strong>
+                        (@Model.TotalReviews đánh giá)
+                    </span>
+                    <span>&bull;</span>
+                    <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@restaurant.Id" class="text-decoration-none text-brand fw-semibold">
+                        @restaurant.Name
+                    </a>
+                </div>
+
+                <div class="fs-3 fw-bold text-brand mb-3" id="basePriceDisplay" data-base-price="@item.Price">
+                    @item.Price.ToString("N0") đ
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(item.Description))
+                {
+                    <p class="text-muted mb-4">@item.Description</p>
+                }
+
+                <form asp-controller="Cart" asp-action="Add" method="post" class="fo-ajax-cart-form mt-auto">
+                    <input type="hidden" name="MenuItemId" value="@item.Id" />
+                    <input type="hidden" name="ReturnUrl" value="@returnUrl" />
+
+                    @if (Model.AvailableOptions.Any())
+                    {
+                        <div class="mb-3">
+                            <div class="fw-semibold small text-muted mb-2">Tùy chọn thêm</div>
+                            <div class="d-flex flex-column gap-2">
+                                @foreach (var opt in Model.AvailableOptions)
+                                {
+                                    <label class="form-check border rounded-3 px-3 py-2 d-flex justify-content-between align-items-center cursor-pointer">
+                                        <span>
+                                            <input class="form-check-input me-2 food-option-cb" type="checkbox" name="OptionIds" value="@opt.Id" data-add-price="@opt.AdditionalPrice" />
+                                            <span>@opt.Name</span>
+                                        </span>
+                                        <span class="text-muted small">+@opt.AdditionalPrice.ToString("N0") đ</span>
+                                    </label>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    <div class="row g-3 align-items-center mb-3">
+                        <div class="col-sm-5">
+                            <label for="foodQuantity" class="form-label small fw-semibold text-muted mb-1">Số lượng</label>
+                            <div class="input-group">
+                                <button type="button" class="btn btn-outline-secondary" id="btnQtyMinus" disabled="@(!canOrder)">-</button>
+                                <input type="number" id="foodQuantity" name="Quantity" value="1" min="1" max="99" class="form-control text-center fw-semibold" readonly="@(!canOrder)" />
+                                <button type="button" class="btn btn-outline-secondary" id="btnQtyPlus" disabled="@(!canOrder)">+</button>
+                            </div>
+                        </div>
+                        <div class="col-sm-7">
+                            <label for="foodNote" class="form-label small fw-semibold text-muted mb-1">Ghi chú cho quán</label>
+                            <input type="text" id="foodNote" name="Note" maxlength="250" class="form-control" placeholder="Ít cay, không hành..." disabled="@(!canOrder)" />
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-brand btn-lg w-100 fw-semibold d-flex justify-content-between align-items-center px-4" disabled="@(!canOrder)">
+                        <span>@(canOrder ? "Thêm vào giỏ hàng" : (!item.IsAvailable ? "Món đã hết" : "Quán đang đóng cửa"))</span>
+                        <span id="totalPricePreview">@item.Price.ToString("N0") đ</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Additional Information -->
+<div class="row g-4">
+    <div class="col-lg-7">
+        <!-- Food Description -->
+        <section class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-3">Mô tả món ăn</h2>
+                <p class="text-muted mb-0">
+                    @(string.IsNullOrWhiteSpace(item.Description) ? "Món ăn được chế biến tươi ngon mỗi ngày tại " + restaurant.Name + "." : item.Description)
+                </p>
+            </div>
+        </section>
+
+        <!-- Customer Reviews -->
+        <section class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 fw-bold mb-0">Đánh giá từ khách hàng (@Model.TotalReviews)</h2>
+                    <span class="badge bg-warning text-dark">★ @Model.AverageRating.ToString("0.0") / 5.0</span>
+                </div>
+
+                @if (!Model.Reviews.Any())
+                {
+                    <p class="text-muted small mb-0">Chưa có đánh giá nào cho món ăn này.</p>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var review in Model.Reviews)
+                        {
+                            <div class="border-bottom pb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold">@(review.Customer?.FullName ?? "Khách hàng")</span>
+                                    <span class="small text-muted">@review.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                                </div>
+                                <div class="text-warning small mb-1">@(new string('★', review.Rating))@(new string('☆', 5 - review.Rating))</div>
+                                @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                {
+                                    <p class="small text-muted mb-0">@review.Comment</p>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+
+    <!-- Restaurant Information -->
+    <div class="col-lg-5">
+        <section class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-3">Thông tin nhà hàng</h2>
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    @if (!string.IsNullOrEmpty(restaurant.ImageUrl))
+                    {
+                        <img src="@restaurant.ImageUrl" alt="@restaurant.Name" class="rounded-3 object-fit-cover" style="width: 64px; height: 64px;" />
+                    }
+                    else
+                    {
+                        <div class="rounded-3 bg-light d-flex align-items-center justify-content-center fw-bold text-brand" style="width: 64px; height: 64px;">FO</div>
+                    }
+                    <div>
+                        <div class="fw-bold">@restaurant.Name</div>
+                        <div class="small text-muted">★ @restaurant.AverageRating.ToString("0.0") (@restaurant.TotalReviews đánh giá)</div>
+                    </div>
+                </div>
+                <p class="small text-muted mb-2"><strong>Địa chỉ:</strong> @restaurant.Address</p>
+                <p class="small text-muted mb-3"><strong>Giờ mở cửa:</strong> @restaurant.OpeningHours</p>
+                <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@restaurant.Id" class="btn btn-outline-brand w-100">
+                    Xem nhà hàng
+                </a>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const baseEl = document.getElementById('basePriceDisplay');
+            const qtyInput = document.getElementById('foodQuantity');
+            const btnMinus = document.getElementById('btnQtyMinus');
+            const btnPlus = document.getElementById('btnQtyPlus');
+            const previewEl = document.getElementById('totalPricePreview');
+            const optionCbs = document.querySelectorAll('.food-option-cb');
+            if (!baseEl || !qtyInput || !previewEl) return;
+
+            const basePrice = parseFloat(baseEl.dataset.basePrice || '0');
+            function updateTotal() {
+                let qty = parseInt(qtyInput.value || '1', 10);
+                if (isNaN(qty) || qty < 1) qty = 1;
+                if (qty > 99) qty = 99;
+                qtyInput.value = qty;
+
+                let addPrice = 0;
+                optionCbs.forEach(cb => {
+                    if (cb.checked) addPrice += parseFloat(cb.dataset.addPrice || '0');
+                });
+
+                const total = (basePrice + addPrice) * qty;
+                previewEl.textContent = total.toLocaleString('vi-VN') + ' đ';
+            }
+
+            if (btnMinus) btnMinus.addEventListener('click', () => { qtyInput.value = Math.max(1, parseInt(qtyInput.value || '1', 10) - 1); updateTotal(); });
+            if (btnPlus) btnPlus.addEventListener('click', () => { qtyInput.value = Math.min(99, parseInt(qtyInput.value || '1', 10) + 1); updateTotal(); });
+            qtyInput.addEventListener('change', updateTotal);
+            optionCbs.forEach(cb => cb.addEventListener('change', updateTotal));
+        })();
+    </script>
+}

@@ -1,0 +1,155 @@
+@model IEnumerable<AdminUserViewModel>
+@{
+    ViewData["Title"] ??= "Quản lý người dùng";
+    var search = ViewData["Search"] as string;
+    var isActiveFilter = ViewData["IsActiveFilter"] as bool?;
+    var isApprovedFilter = ViewData["IsApprovedFilter"] as bool?;
+    var isDriverList = ViewData["IsDriverList"] as bool? == true;
+    var currentPath = Context.Request.Path.Value ?? "";
+    var currentUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+}
+
+<div class="fo-filter-bar flex-wrap gap-2">
+    <div class="d-flex flex-wrap gap-2">
+        <div class="fo-seg-group">
+            <a href="@currentPath?search=@Uri.EscapeDataString(search ?? "")@(isApprovedFilter.HasValue ? "&isApproved=" + isApprovedFilter.Value.ToString().ToLower() : "")" class="fo-seg-btn @(isActiveFilter == null ? "active" : "")">Tất cả</a>
+            <a href="@currentPath?isActive=true&search=@Uri.EscapeDataString(search ?? "")@(isApprovedFilter.HasValue ? "&isApproved=" + isApprovedFilter.Value.ToString().ToLower() : "")" class="fo-seg-btn @(isActiveFilter == true ? "active" : "")">Hoạt động</a>
+            <a href="@currentPath?isActive=false&search=@Uri.EscapeDataString(search ?? "")@(isApprovedFilter.HasValue ? "&isApproved=" + isApprovedFilter.Value.ToString().ToLower() : "")" class="fo-seg-btn @(isActiveFilter == false ? "active" : "")">Đã khóa</a>
+        </div>
+        @if (isDriverList)
+        {
+            <div class="fo-seg-group">
+                <a href="@currentPath?search=@Uri.EscapeDataString(search ?? "")@(isActiveFilter.HasValue ? "&isActive=" + isActiveFilter.Value.ToString().ToLower() : "")" class="fo-seg-btn @(isApprovedFilter == null ? "active" : "")">Mọi hồ sơ</a>
+                <a href="@currentPath?isApproved=false&search=@Uri.EscapeDataString(search ?? "")@(isActiveFilter.HasValue ? "&isActive=" + isActiveFilter.Value.ToString().ToLower() : "")" class="fo-seg-btn @(isApprovedFilter == false ? "active" : "")">Chờ duyệt</a>
+                <a href="@currentPath?isApproved=true&search=@Uri.EscapeDataString(search ?? "")@(isActiveFilter.HasValue ? "&isActive=" + isActiveFilter.Value.ToString().ToLower() : "")" class="fo-seg-btn @(isApprovedFilter == true ? "active" : "")">Đã duyệt</a>
+            </div>
+        }
+    </div>
+    <form method="get" class="d-flex gap-2">
+        @if (isActiveFilter.HasValue)
+        {
+            <input type="hidden" name="isActive" value="@isActiveFilter.Value.ToString().ToLower()" />
+        }
+        @if (isApprovedFilter.HasValue)
+        {
+            <input type="hidden" name="isApproved" value="@isApprovedFilter.Value.ToString().ToLower()" />
+        }
+        <input type="text" name="search" value="@search" class="form-control form-control-sm" placeholder="Tìm theo tên hoặc email..." />
+        <button type="submit" class="btn btn-sm btn-brand">Tìm</button>
+        @if (!string.IsNullOrWhiteSpace(search) || isActiveFilter.HasValue || isApprovedFilter.HasValue)
+        {
+            <a href="@currentPath" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+        }
+    </form>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Họ tên</th>
+                    <th>Email</th>
+                    <th>Số điện thoại</th>
+                    <th>@(isDriverList ? "Phương tiện & Duyệt" : "Vai trò")</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in Model)
+                {
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                @if (!string.IsNullOrEmpty(user.AvatarUrl))
+                                {
+                                    <img src="@user.AvatarUrl" alt="@user.FullName" class="rounded-circle object-fit-cover border" style="width: 34px; height: 34px;" />
+                                }
+                                else
+                                {
+                                    <div class="rounded-circle bg-dark text-warning d-flex align-items-center justify-content-center fw-bold small" style="width: 34px; height: 34px;">
+                                        @(string.IsNullOrEmpty(user.FullName) ? "U" : user.FullName.Substring(0, 1).ToUpper())
+                                    </div>
+                                }
+                                <span class="fw-semibold">@user.FullName</span>
+                            </div>
+                        </td>
+                        <td>@user.Email</td>
+                        <td>@(user.PhoneNumber ?? "-")</td>
+                        <td>
+                            @if (!isDriverList)
+                            {
+                                <span class="badge bg-info text-dark">@(string.IsNullOrEmpty(user.Roles) ? "Chưa có" : user.Roles)</span>
+                            }
+                            @if (user.IsDriver)
+                            {
+                                <div class="@(!isDriverList ? "mt-1" : "") small">
+                                    @if (user.HasDriverProfile)
+                                    {
+                                        <span class="text-muted">@user.DriverVehicleInfo</span><br />
+                                        @if (user.IsDriverApproved)
+                                        {
+                                            <span class="badge bg-success">Đã duyệt</span>
+                                            <span class="badge @(user.IsDriverAvailable ? "bg-primary-subtle text-primary" : "bg-secondary-subtle text-secondary")">
+                                                @(user.IsDriverAvailable ? "Trực tuyến" : "Ngoại tuyến")
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">Chờ duyệt hồ sơ</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Chưa nộp hồ sơ xe</span>
+                                    }
+                                </div>
+                            }
+                        </td>
+                        <td>
+                            @if (user.IsLockedOut)
+                            {
+                                <span class="badge bg-danger">Đã khóa</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">Hoạt động</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="UserDetails" asp-route-id="@user.Id" class="btn btn-sm btn-outline-primary">Chi tiết</a>
+                            @if (user.IsDriver && user.HasDriverProfile && !user.IsLockedOut)
+                            {
+                                if (!user.IsDriverApproved)
+                                {
+                                    <form asp-action="ApproveDriver" asp-route-id="@user.Id" method="post" class="d-inline">
+                                        <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                        <button type="submit" class="btn btn-sm btn-success">Duyệt</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form asp-action="RevokeDriverApproval" asp-route-id="@user.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Hủy duyệt tài xế @user.FullName?');">
+                                        <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                        <button type="submit" class="btn btn-sm btn-outline-warning text-dark">Hủy duyệt</button>
+                                    </form>
+                                }
+                            }
+                            @if (!user.IsCurrentUser)
+                            {
+                                <form asp-action="ToggleUserLock" asp-route-id="@user.Id" method="post" class="d-inline">
+                                    <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                    <button type="submit" class="btn btn-sm @(user.IsLockedOut ? "btn-outline-success" : "btn-outline-danger")">
+                                        @(user.IsLockedOut ? "Mở khóa" : "Khóa")
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,18 @@
+@using FoodOrder.Models.Enums
+@model object
+@{
+    var text = Model?.ToString() ?? "Pending";
+    var badgeClass = text switch
+    {
+        "Approved" or "Verified" => "bg-success",
+        "Rejected" => "bg-danger",
+        _ => "bg-warning text-dark"
+    };
+    var label = Model switch
+    {
+        FoodApprovalStatus fs => fs.GetDisplayName(),
+        VerificationStatus vs => vs.GetDisplayName(),
+        _ => text
+    };
+}
+<span class="badge @badgeClass">@label</span>

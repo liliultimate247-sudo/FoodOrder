@@ -1,0 +1,131 @@
+@model Restaurant
+@{
+    ViewData["Title"] = "Chi tiết nhà hàng";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h4 mb-0">@ViewData["Title"]</h2>
+    <a asp-action="Restaurants" class="btn btn-sm btn-outline-secondary">Quay lại danh sách</a>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body">
+        <dl class="row mb-4">
+            <dt class="col-sm-3">Tên nhà hàng</dt>
+            <dd class="col-sm-9 fw-semibold">@Model.Name</dd>
+
+            <dt class="col-sm-3">Chủ quán</dt>
+            <dd class="col-sm-9">@(Model.Owner?.FullName ?? "-") (@(Model.Owner?.Email ?? "-"))</dd>
+
+            <dt class="col-sm-3">Địa chỉ</dt>
+            <dd class="col-sm-9">@Model.Address (@Model.Area)</dd>
+
+            <dt class="col-sm-3">Ẩm thực</dt>
+            <dd class="col-sm-9">@Model.CuisineType</dd>
+
+            <dt class="col-sm-3">Điện thoại</dt>
+            <dd class="col-sm-9">@Model.Phone</dd>
+
+            <dt class="col-sm-3">Giờ mở cửa</dt>
+            <dd class="col-sm-9">@Model.OpeningHours</dd>
+
+            <dt class="col-sm-3">Trạng thái</dt>
+            <dd class="col-sm-9">@Model.Status.GetDisplayName()</dd>
+
+            <dt class="col-sm-3">Ngày tạo</dt>
+            <dd class="col-sm-9">@Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+
+            <dt class="col-sm-3">Chứng nhận kiểm định</dt>
+            <dd class="col-sm-9">
+                @{
+                    var latestCert = Model.Certifications.OrderByDescending(c => c.CreatedAt).FirstOrDefault();
+                }
+                @if (latestCert == null)
+                {
+                    <span class="badge bg-secondary">Chưa nộp hồ sơ kiểm định</span>
+                }
+                else
+                {
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <partial name="_ApprovalStatusBadge" model="latestCert.Status" />
+                        <span class="small text-muted">
+                            (GPKD: @latestCert.BusinessLicenseNumber · VSATTP: @latestCert.FoodSafetyCertNumber · Hết hạn: @latestCert.ExpiryDate.ToString("dd/MM/yyyy"))
+                        </span>
+                        <a asp-action="RestaurantVerifications" class="small text-decoration-none fw-semibold">Xem kiểm định &rarr;</a>
+                    </div>
+                }
+            </dd>
+        </dl>
+
+        <div class="d-flex gap-2">
+            @if (Model.Status != RestaurantStatus.Approved)
+            {
+                <form asp-action="ApproveRestaurant" asp-route-id="@Model.Id" method="post">
+                    <button type="submit" class="btn btn-success">Phê duyệt nhà hàng</button>
+                </form>
+            }
+            @if (Model.Status != RestaurantStatus.Suspended)
+            {
+                <form asp-action="SuspendRestaurant" asp-route-id="@Model.Id" method="post">
+                    <button type="submit" class="btn btn-danger">Tạm khóa nhà hàng</button>
+                </form>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-4 mt-4">
+    <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-3">
+        <h3 class="h6 fw-bold mb-0">Thực đơn của nhà hàng (@Model.MenuItems.Count món)</h3>
+        <a asp-action="CreateMenuItem" asp-route-restaurantId="@Model.Id" class="btn btn-sm btn-brand">+ Thêm món</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Tên món</th>
+                    <th>Danh mục</th>
+                    <th>Giá bán</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.MenuItems.Any())
+                {
+                    <tr><td colspan="5" class="text-center text-muted py-4">Nhà hàng chưa có món ăn nào.</td></tr>
+                }
+                else
+                {
+                    @foreach (var item in Model.MenuItems)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@item.Name</td>
+                            <td>@(item.Category?.Name ?? "-")</td>
+                            <td>@item.Price.ToString("N0") đ</td>
+                            <td>
+                                @if (item.IsAvailable)
+                                {
+                                    <span class="badge bg-success">Đang bán</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Ngừng bán</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <a asp-action="EditMenuItem" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
+                                <form asp-action="ToggleMenuItemStatus" asp-route-id="@item.Id" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-warning">@(item.IsAvailable ? "Ngừng bán" : "Mở bán")</button>
+                                </form>
+                                <form asp-action="DeleteMenuItem" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Xóa món này?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
