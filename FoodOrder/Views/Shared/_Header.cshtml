@@ -1,0 +1,175 @@
+@{
+    var currentArea = ViewContext.RouteData.Values["area"]?.ToString() ?? "";
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    string NavActive(string ctrl, string? act = null, string area = "") =>
+        string.Equals(currentArea, area, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(currentController, ctrl, StringComparison.OrdinalIgnoreCase) &&
+        (act == null || string.Equals(currentAction, act, StringComparison.OrdinalIgnoreCase))
+            ? "active"
+            : "";
+}
+
+<!-- Sarab Top Bar -->
+<div id="topbar">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="top-contact d-flex flex-wrap">
+                <span><i class="fas fa-phone-alt"></i>1900 1234</span>
+                <span><i class="fas fa-envelope"></i>support@foodorder.local</span>
+                <span><i class="fas fa-map-marker-alt"></i>TP. Hồ Chí Minh</span>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <a asp-area="" asp-controller="Home" asp-action="Index" asp-route-isOpen="true" class="ttag text-decoration-none">
+                    <i class="fas fa-fire me-1"></i>Giao nhanh nóng hổi hôm nay!
+                </a>
+                <div class="tsoc d-none d-sm-inline-flex">
+                    <a asp-area="" asp-controller="Home" asp-action="Index" aria-label="Trang chủ"><i class="fab fa-facebook-f"></i></a>
+                    <a asp-area="" asp-controller="Restaurant" asp-action="Verified" aria-label="Quán kiểm định"><i class="fab fa-instagram"></i></a>
+                    <a asp-area="" asp-controller="Home" asp-action="PartnerProcess" aria-label="Đối tác"><i class="fab fa-tiktok"></i></a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sarab Sticky White Navbar (stays below #topbar at top, sticks to top:0 on scroll) -->
+<header class="fo-sticky-header">
+    <nav class="navbar navbar-expand-lg" id="nav">
+        <div id="foScrollProgress" class="fo-scroll-progress" aria-hidden="true"></div>
+        <div class="container">
+            <a class="navbar-brand text-decoration-none" asp-area="" asp-controller="Home" asp-action="Index">
+                <div class="blogo">
+                    <div class="bico"><i class="fas fa-utensils"></i></div>
+                    <div>
+                        <div class="bname">Food<span>Order</span></div>
+                        <div class="bsub">Đặt Đồ Ăn &amp; Giao Nhanh</div>
+                    </div>
+                </div>
+            </a>
+
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                    aria-controls="mainNavbar" aria-expanded="false" aria-label="Mở menu điều hướng">
+                <i class="fas fa-bars" style="color: var(--primary); font-size: 1.35rem;"></i>
+            </button>
+
+            <div class="collapse navbar-collapse" id="mainNavbar">
+                <ul class="navbar-nav mx-auto align-items-lg-center gap-lg-1">
+                    <li class="nav-item">
+                        <a class="nav-link @NavActive("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link text-nowrap @NavActive("Restaurant", "Verified")" asp-area="" asp-controller="Restaurant" asp-action="Verified">Quán kiểm định</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link text-nowrap @NavActive("Home", "PartnerProcess")" asp-area="" asp-controller="Home" asp-action="PartnerProcess">Quy trình đối tác</a>
+                    </li>
+
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        if (User.IsInRole("Customer"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-nowrap @NavActive("CustomerOrder")" asp-area="" asp-controller="CustomerOrder" asp-action="Index">Đơn hàng của tôi</a>
+                            </li>
+                        }
+                        if (User.IsInRole("RestaurantOwner"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-nowrap @NavActive("Owner")" asp-area="" asp-controller="Owner" asp-action="Index">Quản lý nhà hàng</a>
+                            </li>
+                        }
+                        if (User.IsInRole("Driver"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-nowrap @NavActive("Driver")" asp-area="" asp-controller="Driver" asp-action="Index">Đơn giao hàng</a>
+                            </li>
+                        }
+                        if (User.IsInRole("Admin"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-nowrap @NavActive("Admin", null, "Admin")" asp-area="Admin" asp-controller="Admin" asp-action="Dashboard">Quản trị hệ thống</a>
+                            </li>
+                        }
+                    }
+                </ul>
+
+                <div class="d-flex align-items-center gap-2 mt-2 mt-lg-0">
+                    <button type="button" id="navSearchBtn" title="Tìm kiếm món ăn, nhà hàng (Phím /)" aria-label="Tìm kiếm">
+                        <i class="fas fa-search"></i>
+                    </button>
+
+                    <button type="button" id="navFavBtn" class="nav-icon-btn position-relative"
+                            data-bs-toggle="offcanvas" data-bs-target="#foFavDrawer" aria-controls="foFavDrawer"
+                            title="Danh sách yêu thích" aria-label="Danh sách yêu thích">
+                        <i class="far fa-heart"></i>
+                        <span id="navFavBadge" class="fo-cart-badge d-none">0</span>
+                    </button>
+
+                    @if (User.Identity?.IsAuthenticated != true || User.IsInRole("Customer"))
+                    {
+                        <ul class="navbar-nav">
+                            <vc:cart-summary />
+                        </ul>
+                    }
+
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <a class="nav-icon-btn"
+                           asp-area="" asp-controller="Account" asp-action="Manage"
+                           title="Hồ sơ cá nhân (@User.Identity.Name)" aria-label="Hồ sơ cá nhân">
+                            <i class="fas fa-user"></i>
+                        </a>
+                        <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                            <button type="submit" class="nav-icon-btn" title="Đăng xuất" aria-label="Đăng xuất">
+                                <i class="fas fa-sign-out-alt"></i>
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="btn btn-sm btn-outline-brand rounded-pill px-3" asp-area="" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                        <a class="nav-cta" asp-area="" asp-controller="Account" asp-action="Register"><i class="fas fa-user-plus me-1"></i>Đăng ký</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </nav>
+</header>
+
+<!-- Sarab Search Overlay Popup -->
+<div id="searchOv" role="dialog" aria-modal="true" aria-label="Tìm kiếm nhà hàng và món ăn">
+    <button type="button" class="sovclose" id="searchClose" aria-label="Đóng tìm kiếm"><i class="fas fa-times"></i></button>
+    <div class="sovbox">
+        <h4>Hôm nay bạn muốn ăn gì?</h4>
+        <form asp-area="" asp-controller="Home" asp-action="Index" method="get" class="sovinput">
+            <input type="search" id="searchInput" name="searchTerm" placeholder="Tìm nhà hàng, cơm tấm, phở, trà sữa..." autocomplete="off" />
+            <button type="submit" aria-label="Tìm kiếm"><i class="fas fa-search"></i></button>
+        </form>
+        <div class="sovtrend">
+            <p><i class="fas fa-fire me-1" style="color: var(--secondary);"></i>Tìm kiếm phổ biến</p>
+            <a class="ttag" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Món Việt">Món Việt</a>
+            <a class="ttag" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Cơm văn phòng">Cơm văn phòng</a>
+            <a class="ttag" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Bún - Phở">Bún - Phở</a>
+            <a class="ttag" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Trà sữa">Trà sữa</a>
+            <a class="ttag" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Đồ ăn nhanh">Đồ ăn nhanh</a>
+        </div>
+    </div>
+</div>
+
+<!-- Favorites Offcanvas Drawer -->
+<div class="offcanvas offcanvas-end fo-fav-drawer" tabindex="-1" id="foFavDrawer" aria-labelledby="foFavDrawerLabel">
+    <div class="offcanvas-header border-bottom">
+        <h5 class="offcanvas-title fw-bold d-flex align-items-center gap-2" id="foFavDrawerLabel">
+            <i class="fas fa-heart text-brand"></i>Yêu thích của bạn
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Đóng"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column">
+        <div id="foFavList" class="vstack gap-3 flex-grow-1"></div>
+        <div class="pt-3 border-top mt-3 d-flex justify-content-between align-items-center">
+            <span class="small text-muted" id="foFavCountLabel">0 mục đã lưu</span>
+            <button type="button" id="foFavClearBtn" class="btn btn-sm btn-outline-secondary rounded-pill d-none">Xóa tất cả</button>
+        </div>
+    </div>
+</div>

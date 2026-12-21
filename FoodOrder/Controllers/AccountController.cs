@@ -110,7 +110,6 @@ namespace FoodOrder.Controllers
         public async Task<IActionResult> Logout()
         {
             await _signInManager.SignOutAsync();
-            TempData["Message"] = "Bạn đã đăng xuất.";
             return RedirectToAction("Index", "Home");
         }
 

@@ -47,7 +47,11 @@
                             <td>
                                 @if (!string.IsNullOrEmpty(cert.DocumentUrl))
                                 {
-                                    <a href="@cert.DocumentUrl" target="_blank" class="btn btn-sm btn-outline-secondary">Xem file</a>
+                                    <a href="@cert.DocumentUrl" target="_blank"
+                                       class="btn btn-sm btn-outline-secondary fo-act-btn"
+                                       title="Xem tài liệu kiểm định" aria-label="Xem tài liệu">
+                                        <i class="fas fa-file-alt"></i>
+                                    </a>
                                 }
                                 else
                                 {
@@ -55,20 +59,28 @@
                                 }
                             </td>
                             <td><partial name="_ApprovalStatusBadge" model="cert.Status" /></td>
-                            <td class="text-end">
-                                @if (cert.Status != VerificationStatus.Verified)
-                                {
-                                    <form asp-action="VerifyRestaurant" asp-route-id="@cert.Id" method="post" class="d-inline">
-                                        <button type="submit" class="btn btn-sm btn-success">Xác minh</button>
-                                    </form>
-                                }
-                                @if (cert.Status != VerificationStatus.Rejected)
-                                {
-                                    <form asp-action="RejectRestaurantCertification" asp-route-id="@cert.Id" method="post" class="d-inline">
-                                        <input type="hidden" name="adminNote" value="Hồ sơ chưa đạt yêu cầu" />
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">Từ chối</button>
-                                    </form>
-                                }
+                            <td class="text-end text-nowrap">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    @if (cert.Status != VerificationStatus.Verified)
+                                    {
+                                        <form asp-action="VerifyRestaurant" asp-route-id="@cert.Id" method="post" class="d-inline">
+                                            <button type="submit" class="btn btn-sm btn-success fo-act-btn"
+                                                    title="Xác minh hồ sơ" aria-label="Xác minh @cert.Restaurant.Name">
+                                                <i class="fas fa-check"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                    @if (cert.Status != VerificationStatus.Rejected)
+                                    {
+                                        <form asp-action="RejectRestaurantCertification" asp-route-id="@cert.Id" method="post" class="d-inline">
+                                            <input type="hidden" name="adminNote" value="Hồ sơ chưa đạt yêu cầu" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger fo-act-btn"
+                                                    title="Từ chối hồ sơ" aria-label="Từ chối @cert.Restaurant.Name">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
                             </td>
                         </tr>
                     }

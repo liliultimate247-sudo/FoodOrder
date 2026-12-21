@@ -6,38 +6,45 @@
     <title>@ViewData["Title"] - Quản trị FoodOrder</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Dancing+Script:wght@700&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/sarab/css/all.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <style>
-        .fo-admin-shell { min-height: 100vh; display: flex; background: var(--light); }
-        .fo-admin-sidebar { width: 260px; background: #161616; color: #fff; flex-shrink: 0; border-right: 1px solid rgba(255,255,255,0.06); }
+        .fo-admin-shell { flex: 1; display: flex; background: var(--light); }
+        .fo-admin-sidebar { width: 256px; background: #161616; color: #fff; flex-shrink: 0; border-right: 1px solid rgba(255,255,255,0.06); }
         .fo-admin-sidebar .nav-link { color: rgba(255,255,255,0.75); border-radius: 10px; padding: 0.62rem 0.95rem; font-weight: 500; font-size: 0.9rem; display: flex; align-items: center; gap: 0.6rem; }
         .fo-admin-sidebar .nav-link i { width: 18px; text-align: center; }
         .fo-admin-sidebar .nav-link:hover { color: var(--secondary); background: rgba(255,255,255,0.06); }
         .fo-admin-sidebar .nav-link.active { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #ffffff !important; font-weight: 700; box-shadow: 0 6px 18px rgba(232,40,26,0.32); }
         .fo-admin-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-        .fo-admin-topbar { background: #fff; border-bottom: 1px solid rgba(26,26,26,0.08); box-shadow: 0 2px 12px rgba(26,26,26,0.04); }
+        .fo-admin-subbar { background: #fff; border-bottom: 1px solid rgba(26,26,26,0.08); }
         @@media (max-width: 991.98px) {
             .fo-admin-sidebar { position: fixed; top: 0; bottom: 0; left: -270px; z-index: 1050; transition: left 0.25s ease; }
             .fo-admin-sidebar.show { left: 0; }
         }
     </style>
 </head>
-<body>
+<body class="d-flex flex-column min-vh-100">
+    <!-- Shared Header (Topbar + Sticky Navbar + Search + Favorites) -->
+    <partial name="~/Views/Shared/_Header.cshtml" />
+
     @{
         var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
         string Active(params string[] actions) => actions.Contains(currentAction, StringComparer.OrdinalIgnoreCase) ? "active" : "";
     }
+
     <div class="fo-admin-shell">
-        <!-- Sarab Charcoal Left Sidebar -->
+        <!-- Admin Left Sidebar -->
         <aside id="adminSidebar" class="fo-admin-sidebar p-3 d-flex flex-column">
-            <a class="d-flex align-items-center gap-2 text-decoration-none text-white px-2 py-2 mb-4" asp-area="Admin" asp-controller="Admin" asp-action="Dashboard">
-                <div class="bico" style="width: 38px; height: 38px; font-size: 1rem;"><i class="fas fa-utensils"></i></div>
-                <span class="bname text-white fs-4 mb-0">Food<span>Order</span></span>
-                <span class="badge bg-white bg-opacity-10 text-warning ms-auto" style="font-size:0.65rem;">ADMIN</span>
-            </a>
+            <div class="d-flex align-items-center justify-content-between px-2 py-2 mb-3 border-bottom border-secondary border-opacity-25">
+                <span class="fw-bold text-white small text-uppercase" style="letter-spacing: 0.08em;">
+                    <i class="fas fa-shield-alt text-warning me-2"></i>Kênh Quản Trị
+                </span>
+                <button class="btn btn-sm btn-outline-light d-lg-none" type="button" onclick="document.getElementById('adminSidebar').classList.remove('show')" aria-label="Đóng menu">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
 
             <div class="small text-uppercase text-white-50 fw-bold px-2 mb-2" style="font-size:0.7rem;letter-spacing:0.08em;">Tổng quan</div>
             <nav class="nav flex-column gap-1 mb-3">
@@ -74,37 +81,23 @@
                     @await Component.InvokeAsync("PendingApprovalBadge", new { type = "food" })
                 </a>
             </nav>
-
-            <hr class="border-secondary opacity-25 my-3" />
-            <a class="nav-link text-white-50" asp-area="" asp-controller="Home" asp-action="Index">
-                <i class="fas fa-arrow-left"></i><span>Về trang chủ</span>
-            </a>
         </aside>
 
-        <!-- Main Content Area -->
+        <!-- Admin Main Content Area -->
         <div class="fo-admin-main">
-            <header class="fo-admin-topbar px-3 px-lg-4 py-2 d-flex justify-content-between align-items-center sticky-top">
+            <div class="fo-admin-subbar px-3 px-lg-4 py-2 d-flex justify-content-between align-items-center">
                 <div class="d-flex align-items-center gap-2">
-                    <button class="btn btn-sm btn-outline-dark d-lg-none" type="button" onclick="document.getElementById('adminSidebar').classList.toggle('show')">
+                    <button class="btn btn-sm btn-outline-dark d-lg-none" type="button" onclick="document.getElementById('adminSidebar').classList.toggle('show')" aria-label="Mở menu quản trị">
                         <i class="fas fa-bars"></i>
                     </button>
                     <span class="fw-bold text-dark">@ViewData["Title"]</span>
                 </div>
-                <div class="d-flex align-items-center gap-2">
-                    <a class="nav-icon-btn"
-                       asp-area="" asp-controller="Account" asp-action="Manage"
-                       title="Hồ sơ cá nhân (@User.Identity?.Name)" aria-label="Hồ sơ cá nhân">
-                        <i class="fas fa-user"></i>
-                    </a>
-                    <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                        <button type="submit" class="nav-icon-btn text-danger" title="Đăng xuất" aria-label="Đăng xuất">
-                            <i class="fas fa-sign-out-alt"></i>
-                        </button>
-                    </form>
-                </div>
-            </header>
+                <span class="badge bg-light text-muted border rounded-pill px-3 py-1 d-none d-sm-inline">
+                    <i class="fas fa-user-shield text-brand me-1"></i>Quản trị viên
+                </span>
+            </div>
 
-            <main class="p-3 p-lg-4 flex-grow-1">
+            <main class="p-3 p-lg-4 flex-grow-1 fo-page-enter">
                 @if (TempData["SuccessMessage"] != null)
                 {
                     <div class="alert alert-success alert-dismissible fade show rounded-4" role="alert">
@@ -125,8 +118,15 @@
         </div>
     </div>
 
+    <!-- Live Interactive Toast Stack -->
+    <div id="foLiveToastContainer" class="fo-toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Shared Footer -->
+    <partial name="~/Views/Shared/_Footer.cshtml" />
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

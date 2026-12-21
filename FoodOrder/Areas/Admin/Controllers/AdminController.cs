@@ -61,12 +61,12 @@ public class AdminController : Controller
         ViewData["TotalMenuItems"] = totalMenuItems;
         ViewData["TotalOrders"] = totalOrders;
 
-        // Thống kê 6 tháng gần nhất cho biểu đồ Dashboard
+        // Thống kê 12 tháng gần nhất cho biểu đồ Dashboard (Doanh thu + Số lượng đơn hàng)
         var now = DateTime.UtcNow;
-        var sixMonthsAgo = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-5);
+        var twelveMonthsAgo = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-11);
         var monthlyRaw = await _context.Orders
             .AsNoTracking()
-            .Where(o => o.CreatedAt >= sixMonthsAgo)
+            .Where(o => o.CreatedAt >= twelveMonthsAgo)
             .GroupBy(o => new { o.CreatedAt.Year, o.CreatedAt.Month })
             .Select(g => new
             {
@@ -77,12 +77,12 @@ public class AdminController : Controller
             })
             .ToListAsync();
 
-        var labels = new List<string>();
-        var counts = new List<int>();
-        var revenues = new List<decimal>();
-        for (int i = 0; i < 6; i++)
+        var labels = new List<string>(12);
+        var counts = new List<int>(12);
+        var revenues = new List<decimal>(12);
+        for (int i = 0; i < 12; i++)
         {
-            var m = sixMonthsAgo.AddMonths(i);
+            var m = twelveMonthsAgo.AddMonths(i);
             labels.Add($"T{m.Month}/{m.Year}");
             var found = monthlyRaw.FirstOrDefault(x => x.Year == m.Year && x.Month == m.Month);
             counts.Add(found?.Count ?? 0);

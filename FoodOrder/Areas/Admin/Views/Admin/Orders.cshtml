@@ -48,7 +48,11 @@
                             <td><span class="badge bg-info text-dark">@o.Status.GetDisplayName()</span></td>
                             <td class="small text-muted">@o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
                             <td class="text-end">
-                                <a asp-action="OrderDetails" asp-route-id="@o.Id" class="btn btn-sm btn-outline-primary">Chi tiết</a>
+                                <a asp-action="OrderDetails" asp-route-id="@o.Id"
+                                   class="btn btn-sm btn-outline-primary fo-act-btn"
+                                   title="Xem chi tiết đơn" aria-label="Xem chi tiết đơn @o.OrderCode">
+                                    <i class="fas fa-eye"></i>
+                                </a>
                             </td>
                         </tr>
                     }

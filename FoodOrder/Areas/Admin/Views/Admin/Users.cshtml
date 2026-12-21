@@ -118,34 +118,49 @@
                             }
                         </td>
                         <td class="text-end text-nowrap">
-                            <a asp-action="UserDetails" asp-route-id="@user.Id" class="btn btn-sm btn-outline-primary">Chi tiết</a>
-                            @if (user.IsDriver && user.HasDriverProfile && !user.IsLockedOut)
-                            {
-                                if (!user.IsDriverApproved)
+                            <div class="d-inline-flex align-items-center gap-1">
+                                <a asp-action="UserDetails" asp-route-id="@user.Id"
+                                   class="btn btn-sm btn-outline-primary fo-act-btn"
+                                   title="Xem chi tiết" aria-label="Xem chi tiết @user.FullName">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                @if (user.IsDriver && user.HasDriverProfile && !user.IsLockedOut)
                                 {
-                                    <form asp-action="ApproveDriver" asp-route-id="@user.Id" method="post" class="d-inline">
+                                    if (!user.IsDriverApproved)
+                                    {
+                                        <form asp-action="ApproveDriver" asp-route-id="@user.Id" method="post" class="d-inline">
+                                            <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                            <button type="submit" class="btn btn-sm btn-success fo-act-btn"
+                                                    title="Phê duyệt tài xế" aria-label="Phê duyệt tài xế @user.FullName">
+                                                <i class="fas fa-user-check"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="RevokeDriverApproval" asp-route-id="@user.Id" method="post" class="d-inline"
+                                              onsubmit="return confirm('Hủy duyệt tài xế @user.FullName?');">
+                                            <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                            <button type="submit" class="btn btn-sm btn-outline-warning text-dark fo-act-btn"
+                                                    title="Hủy duyệt tài xế" aria-label="Hủy duyệt tài xế @user.FullName">
+                                                <i class="fas fa-user-slash"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                }
+                                @if (!user.IsCurrentUser)
+                                {
+                                    <form asp-action="ToggleUserLock" asp-route-id="@user.Id" method="post" class="d-inline">
                                         <input type="hidden" name="returnUrl" value="@currentUrl" />
-                                        <button type="submit" class="btn btn-sm btn-success">Duyệt</button>
+                                        <button type="submit"
+                                                class="btn btn-sm @(user.IsLockedOut ? "btn-outline-success" : "btn-outline-danger") fo-act-btn"
+                                                title="@(user.IsLockedOut ? "Mở khóa tài khoản" : "Khóa tài khoản")"
+                                                aria-label="@(user.IsLockedOut ? "Mở khóa" : "Khóa") @user.FullName">
+                                            <i class="fas @(user.IsLockedOut ? "fa-lock-open" : "fa-lock")"></i>
+                                        </button>
                                     </form>
                                 }
-                                else
-                                {
-                                    <form asp-action="RevokeDriverApproval" asp-route-id="@user.Id" method="post" class="d-inline"
-                                          onsubmit="return confirm('Hủy duyệt tài xế @user.FullName?');">
-                                        <input type="hidden" name="returnUrl" value="@currentUrl" />
-                                        <button type="submit" class="btn btn-sm btn-outline-warning text-dark">Hủy duyệt</button>
-                                    </form>
-                                }
-                            }
-                            @if (!user.IsCurrentUser)
-                            {
-                                <form asp-action="ToggleUserLock" asp-route-id="@user.Id" method="post" class="d-inline">
-                                    <input type="hidden" name="returnUrl" value="@currentUrl" />
-                                    <button type="submit" class="btn btn-sm @(user.IsLockedOut ? "btn-outline-success" : "btn-outline-danger")">
-                                        @(user.IsLockedOut ? "Mở khóa" : "Khóa")
-                                    </button>
-                                </form>
-                            }
+                            </div>
                         </td>
                     </tr>
                 }

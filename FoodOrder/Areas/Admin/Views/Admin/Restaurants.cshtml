@@ -47,20 +47,32 @@
                                 <span class="badge bg-danger">@r.Status.GetDisplayName()</span>
                             }
                         </td>
-                        <td class="text-end">
-                            <a asp-action="RestaurantDetails" asp-route-id="@r.Id" class="btn btn-sm btn-outline-primary">Chi tiết</a>
-                            @if (r.Status != RestaurantStatus.Approved)
-                            {
-                                <form asp-action="ApproveRestaurant" asp-route-id="@r.Id" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-success">Duyệt</button>
-                                </form>
-                            }
-                            @if (r.Status != RestaurantStatus.Suspended)
-                            {
-                                <form asp-action="SuspendRestaurant" asp-route-id="@r.Id" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Tạm khóa</button>
-                                </form>
-                            }
+                        <td class="text-end text-nowrap">
+                            <div class="d-inline-flex align-items-center gap-1">
+                                <a asp-action="RestaurantDetails" asp-route-id="@r.Id"
+                                   class="btn btn-sm btn-outline-primary fo-act-btn"
+                                   title="Xem chi tiết nhà hàng" aria-label="Chi tiết @r.Name">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                @if (r.Status != RestaurantStatus.Approved)
+                                {
+                                    <form asp-action="ApproveRestaurant" asp-route-id="@r.Id" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-success fo-act-btn"
+                                                title="Phê duyệt nhà hàng" aria-label="Duyệt @r.Name">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                    </form>
+                                }
+                                @if (r.Status != RestaurantStatus.Suspended)
+                                {
+                                    <form asp-action="SuspendRestaurant" asp-route-id="@r.Id" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger fo-act-btn"
+                                                title="Tạm khóa nhà hàng" aria-label="Tạm khóa @r.Name">
+                                            <i class="fas fa-lock"></i>
+                                        </button>
+                                    </form>
+                                }
+                            </div>
                         </td>
                     </tr>
                 }

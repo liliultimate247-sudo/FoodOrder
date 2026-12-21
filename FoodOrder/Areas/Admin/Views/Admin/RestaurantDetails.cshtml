@@ -113,14 +113,28 @@
                                     <span class="badge bg-secondary">Ngừng bán</span>
                                 }
                             </td>
-                            <td class="text-end">
-                                <a asp-action="EditMenuItem" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
-                                <form asp-action="ToggleMenuItemStatus" asp-route-id="@item.Id" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-outline-warning">@(item.IsAvailable ? "Ngừng bán" : "Mở bán")</button>
-                                </form>
-                                <form asp-action="DeleteMenuItem" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Xóa món này?');">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
-                                </form>
+                            <td class="text-end text-nowrap">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <a asp-action="EditMenuItem" asp-route-id="@item.Id"
+                                       class="btn btn-sm btn-outline-primary fo-act-btn"
+                                       title="Chỉnh sửa món" aria-label="Sửa @item.Name">
+                                        <i class="fas fa-pen"></i>
+                                    </a>
+                                    <form asp-action="ToggleMenuItemStatus" asp-route-id="@item.Id" method="post" class="d-inline">
+                                        <button type="submit"
+                                                class="btn btn-sm @(item.IsAvailable ? "btn-outline-warning text-dark" : "btn-outline-success") fo-act-btn"
+                                                title="@(item.IsAvailable ? "Ngừng bán món" : "Mở bán lại món")"
+                                                aria-label="@(item.IsAvailable ? "Ngừng bán" : "Mở bán") @item.Name">
+                                            <i class="fas @(item.IsAvailable ? "fa-ban" : "fa-check-circle")"></i>
+                                        </button>
+                                    </form>
+                                    <form asp-action="DeleteMenuItem" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Xóa món này?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger fo-act-btn"
+                                                title="Xóa món" aria-label="Xóa @item.Name">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     }

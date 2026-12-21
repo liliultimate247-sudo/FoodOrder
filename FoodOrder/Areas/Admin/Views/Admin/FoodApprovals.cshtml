@@ -66,16 +66,29 @@
                             <td>@(item.Category?.Name ?? "-")</td>
                             <td>@item.Price.ToString("N0") đ</td>
                             <td class="status-cell"><partial name="_ApprovalStatusBadge" model="item.ApprovalStatus" /></td>
-                            <td class="text-end">
-                                <a asp-action="FoodApprovalDetails" asp-route-id="@item.Id" class="btn btn-sm btn-outline-dark">Chi tiết</a>
-                                @if (item.ApprovalStatus != FoodApprovalStatus.Approved)
-                                {
-                                    <button type="button" class="btn btn-sm btn-success btn-ajax-approve" data-id="@item.Id">Duyệt</button>
-                                }
-                                @if (item.ApprovalStatus != FoodApprovalStatus.Rejected)
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-danger btn-open-reject" data-id="@item.Id" data-name="@item.Name">Từ chối</button>
-                                }
+                            <td class="text-end text-nowrap">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <a asp-action="FoodApprovalDetails" asp-route-id="@item.Id"
+                                       class="btn btn-sm btn-outline-primary fo-act-btn"
+                                       title="Xem chi tiết món" aria-label="Chi tiết @item.Name">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    @if (item.ApprovalStatus != FoodApprovalStatus.Approved)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-success fo-act-btn btn-ajax-approve"
+                                                data-id="@item.Id" title="Phê duyệt món" aria-label="Duyệt @item.Name">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                    }
+                                    @if (item.ApprovalStatus != FoodApprovalStatus.Rejected)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-danger fo-act-btn btn-open-reject"
+                                                data-id="@item.Id" data-name="@item.Name"
+                                                title="Từ chối món" aria-label="Từ chối @item.Name">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    }
+                                </div>
                             </td>
                         </tr>
                     }

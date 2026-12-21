@@ -1,0 +1,52 @@
+<!-- Sarab Dark Footer (Shared across all layouts) -->
+<footer class="fo-footer fo-footer-dark py-5 mt-auto">
+    <div class="container">
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
+            <div class="col">
+                <div class="blogo mb-3">
+                    <div class="bico"><i class="fas fa-utensils"></i></div>
+                    <div>
+                        <div class="bname text-white">Food<span>Order</span></div>
+                        <div class="bsub">Đặt Đồ Ăn &amp; Giao Nhanh</div>
+                    </div>
+                </div>
+                <p class="small text-white-50 mb-3">
+                    Nền tảng kết nối thực khách, nhà hàng địa phương và đội ngũ tài xế giao hàng nhanh chóng, minh bạch.
+                </p>
+                <div class="small text-white-50">&copy; 2026 FoodOrder Platform</div>
+            </div>
+            <div class="col">
+                <h6 class="fo-footer-title">Khám phá ẩm thực</h6>
+                <ul class="fo-footer-list">
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Món Việt">Món Việt</a></li>
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Cơm văn phòng">Cơm văn phòng</a></li>
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Bún - Phở">Bún - Phở</a></li>
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Index" asp-route-cuisineType="Trà sữa">Trà sữa &amp; Đồ uống</a></li>
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Restaurant" asp-action="Verified">Quán đạt kiểm định</a></li>
+                </ul>
+            </div>
+            <div class="col">
+                <h6 class="fo-footer-title">Dành cho khách hàng</h6>
+                <ul class="fo-footer-list">
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Index" asp-route-isOpen="true">Nhà hàng đang mở cửa</a></li>
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Cart" asp-action="Index">Giỏ hàng của bạn</a></li>
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="CustomerOrder" asp-action="Index">Lịch sử đơn hàng</a></li>
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a></li>
+                </ul>
+            </div>
+            <div class="col">
+                <h6 class="fo-footer-title">Dành cho đối tác</h6>
+                <ul class="fo-footer-list mb-3">
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Home" asp-action="PartnerProcess">Quy trình hợp tác</a></li>
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Account" asp-action="Register">Đăng ký Nhà hàng / Tài xế</a></li>
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Owner" asp-action="Index">Kênh Chủ quán</a></li>
+                    <li><a class="fo-footer-link" asp-area="" asp-controller="Driver" asp-action="Index">Kênh Tài xế</a></li>
+                </ul>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="fo-footer-app-badge"><i class="fab fa-google-play text-warning"></i>Google Play</span>
+                    <span class="fo-footer-app-badge"><i class="fab fa-apple text-warning"></i>App Store</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</footer>

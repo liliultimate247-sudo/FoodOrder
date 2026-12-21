@@ -83,17 +83,10 @@
   color: inherit;
 }
 
-/* Card đơn hàng: viền trái 4px theo trạng thái */
+/* Card đơn hàng: viền mảnh đồng nhất, bỏ viền màu bên trái */
 .order-status-card {
-  border-left: 4px solid #6c757d !important;
+  border: 1px solid rgba(26, 26, 26, 0.08) !important;
 }
-
-.order-status-card.status-placed { border-left-color: #6c757d !important; }
-.order-status-card.status-accepted { border-left-color: #0dcaf0 !important; }
-.order-status-card.status-preparing { border-left-color: #ffc107 !important; }
-.order-status-card.status-delivering { border-left-color: #0d6efd !important; }
-.order-status-card.status-delivered { border-left-color: #198754 !important; }
-.order-status-card.status-cancelled { border-left-color: #dc3545 !important; }
 
 /* Lộ trình: chấm cam = điểm lấy, chấm xanh = điểm giao */
 .route-list {
