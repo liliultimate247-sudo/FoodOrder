@@ -1,22 +1,87 @@
 @model OwnerOrderListViewModel
 @{
-    ViewData["Title"] = "Đơn hàng của quán";
+    ViewData["Title"] = "Đơn hàng trực tiếp";
+    ViewData["OwnerSubtitle"] = "Hàng đợi bếp sắp xếp ưu tiên đơn đặt trước lên đầu";
     ViewData["OwnerTab"] = "orders";
     ViewData["ReturnUrl"] = Url.Action("Orders", "Owner", new { tab = Model.Tab });
+    var totalActive = Model.NewCount + Model.ProcessingCount;
 }
 
-<partial name="_OwnerNav" />
+<!-- Top Queue Summary -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <a asp-action="Orders" asp-route-tab="new" class="owner-kpi-card" style="--kpi-accent:#f59e0b;--kpi-bg:rgba(245,158,11,0.14);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="owner-kpi-label">Chờ xác nhận</div>
+                    <div class="owner-kpi-value tabular-nums">@Model.NewCount</div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-bell"></i></span>
+            </div>
+            <div class="owner-kpi-foot">
+                <span>Đơn mới cần nhận ngay</span>
+                @if (Model.Tab == "new") { <span class="owner-trend-pill is-warn">Đang xem</span> }
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a asp-action="Orders" asp-route-tab="processing" class="owner-kpi-card" style="--kpi-accent:#3b82f6;--kpi-bg:rgba(59,130,246,0.12);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="owner-kpi-label">Đang xử lý tại bếp</div>
+                    <div class="owner-kpi-value tabular-nums">@Model.ProcessingCount</div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-fire"></i></span>
+            </div>
+            <div class="owner-kpi-foot">
+                <span>Đã nhận &amp; đang chế biến</span>
+                @if (Model.Tab == "processing") { <span class="owner-trend-pill is-up">Đang xem</span> }
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a asp-action="History" class="owner-kpi-card" style="--kpi-accent:#16a34a;--kpi-bg:rgba(22,163,74,0.12);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="owner-kpi-label">Tổng đơn đang mở</div>
+                    <div class="owner-kpi-value tabular-nums">@totalActive</div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-receipt"></i></span>
+            </div>
+            <div class="owner-kpi-foot">
+                <span>Xem toàn bộ lịch sử đơn</span>
+                <i class="fas fa-arrow-right text-muted"></i>
+            </div>
+        </a>
+    </div>
+</div>
 
-<h1 class="h4 fw-bold mb-3">
-    Đơn hàng đến
-    <span class="badge bg-secondary-subtle text-dark align-middle">@(Model.NewCount + Model.ProcessingCount)</span>
-</h1>
-
-<div class="d-flex gap-2 mb-3">
-    <a asp-action="Orders" asp-route-tab="new"
-       class="btn btn-sm rounded-pill px-3 @(Model.Tab == "new" ? "btn-brand" : "btn-outline-brand")">Chờ nhận (@Model.NewCount)</a>
-    <a asp-action="Orders" asp-route-tab="processing"
-       class="btn btn-sm rounded-pill px-3 @(Model.Tab == "processing" ? "btn-brand" : "btn-outline-brand")">Đang xử lý (@Model.ProcessingCount)</a>
+<!-- Filter & Action Toolbar -->
+<div class="owner-surface mb-4">
+    <div class="owner-surface-body py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="Orders" asp-route-tab="new"
+               class="owner-filter-chip @(Model.Tab == "new" ? "is-active" : null)">
+                <i class="fas fa-bell"></i>
+                <span>Chờ nhận</span>
+                <span class="badge rounded-pill @(Model.Tab == "new" ? "bg-white text-brand" : "bg-warning-subtle text-warning-emphasis") tabular-nums">@Model.NewCount</span>
+            </a>
+            <a asp-action="Orders" asp-route-tab="processing"
+               class="owner-filter-chip @(Model.Tab == "processing" ? "is-active" : null)">
+                <i class="fas fa-fire"></i>
+                <span>Đang xử lý</span>
+                <span class="badge rounded-pill @(Model.Tab == "processing" ? "bg-white text-brand" : "bg-primary-subtle text-primary") tabular-nums">@Model.ProcessingCount</span>
+            </a>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a asp-action="Orders" asp-route-tab="@Model.Tab" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                <i class="fas fa-rotate-right me-1"></i>Làm mới đơn
+            </a>
+            <a asp-action="History" class="btn btn-sm btn-outline-brand rounded-pill px-3">
+                <i class="fas fa-clock-rotate-left me-1"></i>Lịch sử đơn
+            </a>
+        </div>
+    </div>
 </div>
 
 @if (Model.Orders.Any())
@@ -31,16 +96,25 @@
 else
 {
     <div class="empty-state">
+        <div class="empty-state-icon">
+            <i class="fas @(Model.Tab == "new" ? "fa-bell-slash" : "fa-fire")"></i>
+        </div>
         @if (Model.Tab == "new")
         {
-            <p class="mb-1">Chưa có đơn mới nào.</p>
-            <p class="small mb-2">Đơn khách đặt sẽ xuất hiện ở đây. Tải lại trang để kiểm tra đơn mới.</p>
-            <a asp-action="Orders" asp-route-tab="new" class="btn btn-outline-brand btn-sm">Tải lại</a>
+            <h2 class="h6 fw-bold text-dark mb-1">Chưa có đơn mới chờ nhận</h2>
+            <p class="small mb-3">Đơn khách đặt sẽ hiển thị ngay tại đây. Bấm làm mới để kiểm tra đơn mới nhất.</p>
+            <div class="d-flex justify-content-center gap-2">
+                <a asp-action="Orders" asp-route-tab="new" class="btn btn-brand btn-sm rounded-pill px-4">
+                    <i class="fas fa-rotate-right me-1"></i>Kiểm tra lại
+                </a>
+                <a asp-action="Menu" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Kiểm tra thực đơn</a>
+            </div>
         }
         else
         {
-            <p class="mb-1">Không có đơn nào đang xử lý.</p>
-            <a asp-action="History" class="small text-brand">Xem lịch sử đơn</a>
+            <h2 class="h6 fw-bold text-dark mb-1">Không có đơn nào đang xử lý tại bếp</h2>
+            <p class="small mb-3">Tất cả đơn đã được hoàn tất hoặc chưa có đơn nào được tiếp nhận.</p>
+            <a asp-action="History" class="btn btn-outline-brand btn-sm rounded-pill px-4">Xem lịch sử đơn</a>
         }
     </div>
 }

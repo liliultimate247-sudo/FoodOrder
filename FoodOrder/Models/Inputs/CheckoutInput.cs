@@ -11,6 +11,13 @@ public class CheckoutInput
     [Display(Name = "Địa chỉ giao hàng")]
     public string? DeliveryAddress { get; set; }
 
+    public double? DeliveryLatitude { get; set; }
+    public double? DeliveryLongitude { get; set; }
+
+    [StringLength(30, ErrorMessage = "Mã giảm giá tối đa 30 ký tự.")]
+    [Display(Name = "Mã giảm giá")]
+    public string? VoucherCode { get; set; }
+
     [StringLength(500, ErrorMessage = "Ghi chú tối đa {1} ký tự.")]
     [Display(Name = "Ghi chú cho quán / tài xế")]
     public string? Note { get; set; }

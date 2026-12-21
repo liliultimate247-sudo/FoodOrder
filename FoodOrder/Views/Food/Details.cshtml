@@ -156,6 +156,42 @@
                     <span class="badge bg-warning text-dark">★ @Model.AverageRating.ToString("0.0") / 5.0</span>
                 </div>
 
+                @if (Model.CanReview)
+                {
+                    <form asp-controller="Food" asp-action="Review" asp-route-id="@item.Id" method="post" class="p-3 rounded-3 border bg-light mb-4">
+                        @Html.AntiForgeryToken()
+                        <div class="fw-semibold small mb-2 text-dark">
+                            <i class="fas fa-star text-warning me-1"></i>Bạn đã thưởng thức món này — chia sẻ cảm nhận của bạn:
+                        </div>
+                        <div class="fo-star-picker mb-2" role="radiogroup" aria-label="Chọn số sao">
+                            @for (var s = 5; s >= 1; s--)
+                            {
+                                <input type="radio" id="dishStar-@s" name="rating" value="@s" checked="@(s == 5)" />
+                                <label for="dishStar-@s" title="@s sao">★</label>
+                            }
+                        </div>
+                        <div class="mb-2">
+                            <textarea name="comment" rows="2" maxlength="500" class="form-control form-control-sm"
+                                      placeholder="Hương vị, khẩu phần, đóng gói thế nào? (không bắt buộc)"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-brand btn-sm rounded-pill px-4 fw-semibold">
+                            <i class="fas fa-paper-plane me-1"></i>Gửi đánh giá món
+                        </button>
+                    </form>
+                }
+                else if (Model.HasReviewed)
+                {
+                    <div class="alert alert-success py-2 small rounded-3 mb-3">
+                        <i class="fas fa-check-circle me-1"></i>Cảm ơn bạn đã đánh giá món ăn này!
+                    </div>
+                }
+                else if (User.Identity?.IsAuthenticated == true && User.IsInRole("Customer"))
+                {
+                    <div class="small text-muted bg-light rounded-3 px-3 py-2 mb-3">
+                        <i class="fas fa-info-circle me-1"></i>Bạn có thể đánh giá món này sau khi đặt và nhận hàng thành công.
+                    </div>
+                }
+
                 @if (!Model.Reviews.Any())
                 {
                     <p class="text-muted small mb-0">Chưa có đánh giá nào cho món ăn này.</p>

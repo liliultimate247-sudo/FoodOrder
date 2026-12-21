@@ -30,7 +30,24 @@
                 @foreach (var r in Model)
                 {
                     <tr>
-                        <td class="fw-semibold">@r.Name</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                @if (!string.IsNullOrEmpty(r.ImageUrl))
+                                {
+                                    <img src="@r.ImageUrl" alt="@r.Name" class="rounded-3 object-fit-cover border flex-shrink-0" style="width:42px;height:42px;" loading="lazy" />
+                                }
+                                else
+                                {
+                                    <div class="rounded-3 bg-light text-brand d-flex align-items-center justify-content-center fw-bold flex-shrink-0 border" style="width:42px;height:42px;">
+                                        @r.Name.Substring(0, 1).ToUpperInvariant()
+                                    </div>
+                                }
+                                <div class="min-w-0">
+                                    <div class="fw-semibold text-dark">@r.Name</div>
+                                    <div class="small text-muted">@r.CuisineType · ★ @r.AverageRating.ToString("0.0")</div>
+                                </div>
+                            </div>
+                        </td>
                         <td>@(r.Owner?.FullName ?? r.OwnerId)</td>
                         <td>@r.Area</td>
                         <td>

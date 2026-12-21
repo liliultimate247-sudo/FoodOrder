@@ -1,132 +1,248 @@
+@{
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    string Active(params string[] actions) =>
+        string.Equals(currentController, "Admin", StringComparison.OrdinalIgnoreCase) &&
+        actions.Contains(currentAction, StringComparer.OrdinalIgnoreCase)
+            ? "is-active"
+            : "";
+
+    var pageTitle = ViewData["Title"] as string ?? "Quản trị hệ thống";
+    var pageSubtitle = ViewData["AdminSubtitle"] as string ?? "Điều hành tổng thể nền tảng FoodOrder theo thời gian thực";
+    var adminName = User.Identity?.Name ?? "Quản trị viên";
+    var adminInitial = string.IsNullOrWhiteSpace(adminName) ? "A" : adminName.Substring(0, 1).ToUpperInvariant();
+}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Quản trị FoodOrder</title>
+    <title>@pageTitle - Quản trị FoodOrder</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Dancing+Script:wght@700&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/sarab/css/all.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <style>
-        .fo-admin-shell { flex: 1; display: flex; background: var(--light); }
-        .fo-admin-sidebar { width: 256px; background: #161616; color: #fff; flex-shrink: 0; border-right: 1px solid rgba(255,255,255,0.06); }
-        .fo-admin-sidebar .nav-link { color: rgba(255,255,255,0.75); border-radius: 10px; padding: 0.62rem 0.95rem; font-weight: 500; font-size: 0.9rem; display: flex; align-items: center; gap: 0.6rem; }
-        .fo-admin-sidebar .nav-link i { width: 18px; text-align: center; }
-        .fo-admin-sidebar .nav-link:hover { color: var(--secondary); background: rgba(255,255,255,0.06); }
-        .fo-admin-sidebar .nav-link.active { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #ffffff !important; font-weight: 700; box-shadow: 0 6px 18px rgba(232,40,26,0.32); }
-        .fo-admin-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-        .fo-admin-subbar { background: #fff; border-bottom: 1px solid rgba(26,26,26,0.08); }
-        @@media (max-width: 991.98px) {
-            .fo-admin-sidebar { position: fixed; top: 0; bottom: 0; left: -270px; z-index: 1050; transition: left 0.25s ease; }
-            .fo-admin-sidebar.show { left: 0; }
-        }
-    </style>
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/FoodOrder.styles.css" asp-append-version="true" />
 </head>
-<body class="d-flex flex-column min-vh-100">
-    <!-- Shared Header (Topbar + Sticky Navbar + Search + Favorites) -->
-    <partial name="~/Views/Shared/_Header.cshtml" />
+<body class="admin-portal-body" data-authenticated="@(User.Identity?.IsAuthenticated == true ? "true" : "false")">
+    <div id="foLiveToastContainer" class="fo-toast-stack" aria-live="polite" aria-atomic="true"></div>
+    <partial name="~/Views/Shared/_ToastNotification.cshtml" />
 
-    @{
-        var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
-        string Active(params string[] actions) => actions.Contains(currentAction, StringComparer.OrdinalIgnoreCase) ? "active" : "";
-    }
-
-    <div class="fo-admin-shell">
-        <!-- Admin Left Sidebar -->
-        <aside id="adminSidebar" class="fo-admin-sidebar p-3 d-flex flex-column">
-            <div class="d-flex align-items-center justify-content-between px-2 py-2 mb-3 border-bottom border-secondary border-opacity-25">
-                <span class="fw-bold text-white small text-uppercase" style="letter-spacing: 0.08em;">
-                    <i class="fas fa-shield-alt text-warning me-2"></i>Kênh Quản Trị
-                </span>
-                <button class="btn btn-sm btn-outline-light d-lg-none" type="button" onclick="document.getElementById('adminSidebar').classList.remove('show')" aria-label="Đóng menu">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-
-            <div class="small text-uppercase text-white-50 fw-bold px-2 mb-2" style="font-size:0.7rem;letter-spacing:0.08em;">Tổng quan</div>
-            <nav class="nav flex-column gap-1 mb-3">
-                <a class="nav-link @Active("Dashboard")" asp-area="Admin" asp-controller="Admin" asp-action="Dashboard">
-                    <i class="fas fa-chart-line"></i><span>Dashboard</span>
-                </a>
-            </nav>
-
-            <div class="small text-uppercase text-white-50 fw-bold px-2 mb-2" style="font-size:0.7rem;letter-spacing:0.08em;">Quản lý</div>
-            <nav class="nav flex-column gap-1 mb-3">
-                <a class="nav-link @Active("Customers")" asp-area="Admin" asp-controller="Admin" asp-action="Customers">
-                    <i class="fas fa-users"></i><span>Khách hàng</span>
-                </a>
-                <a class="nav-link @Active("Drivers")" asp-area="Admin" asp-controller="Admin" asp-action="Drivers">
-                    <i class="fas fa-motorcycle"></i><span>Tài xế</span>
-                    @await Component.InvokeAsync("PendingApprovalBadge", new { type = "driver" })
-                </a>
-                <a class="nav-link @Active("Restaurants", "RestaurantDetails", "CreateMenuItem", "EditMenuItem")" asp-area="Admin" asp-controller="Admin" asp-action="Restaurants">
-                    <i class="fas fa-store"></i><span>Nhà hàng</span>
-                </a>
-                <a class="nav-link @Active("Orders", "OrderDetails")" asp-area="Admin" asp-controller="Admin" asp-action="Orders">
-                    <i class="fas fa-receipt"></i><span>Đơn đặt</span>
-                </a>
-            </nav>
-
-            <div class="small text-uppercase text-white-50 fw-bold px-2 mb-2" style="font-size:0.7rem;letter-spacing:0.08em;">Kiểm duyệt</div>
-            <nav class="nav flex-column gap-1 mb-auto">
-                <a class="nav-link @Active("RestaurantVerifications")" asp-area="Admin" asp-controller="Admin" asp-action="RestaurantVerifications">
-                    <i class="fas fa-shield-alt"></i><span>Kiểm định quán</span>
-                    @await Component.InvokeAsync("PendingApprovalBadge", new { type = "cert" })
-                </a>
-                <a class="nav-link @Active("FoodApprovals", "FoodApprovalDetails")" asp-area="Admin" asp-controller="Admin" asp-action="FoodApprovals">
-                    <i class="fas fa-utensils"></i><span>Duyệt món ăn</span>
-                    @await Component.InvokeAsync("PendingApprovalBadge", new { type = "food" })
-                </a>
-            </nav>
-        </aside>
-
-        <!-- Admin Main Content Area -->
-        <div class="fo-admin-main">
-            <div class="fo-admin-subbar px-3 px-lg-4 py-2 d-flex justify-content-between align-items-center">
-                <div class="d-flex align-items-center gap-2">
-                    <button class="btn btn-sm btn-outline-dark d-lg-none" type="button" onclick="document.getElementById('adminSidebar').classList.toggle('show')" aria-label="Mở menu quản trị">
-                        <i class="fas fa-bars"></i>
+    <div class="admin-shell" id="adminShell">
+        <!-- Full-Height Sunlit Left Panel (y chang kiến trúc Kênh Chủ Quán) -->
+        <aside class="admin-sidebar" id="adminSidebar" aria-label="Điều hướng Kênh Quản Trị">
+            <div class="admin-sidebar-inner">
+                <!-- Brand -->
+                <div class="admin-brand-row">
+                    <a asp-area="Admin" asp-controller="Admin" asp-action="Dashboard" class="admin-brand-link text-decoration-none">
+                        <div class="admin-brand-mark">
+                            <i class="fas fa-shield-alt"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="admin-brand-name">Food<span>Order</span></div>
+                            <div class="admin-brand-sub">Kênh Quản Trị</div>
+                        </div>
+                    </a>
+                    <button type="button" class="admin-sidebar-close d-lg-none" id="adminSidebarClose" aria-label="Đóng menu">
+                        <i class="fas fa-times"></i>
                     </button>
-                    <span class="fw-bold text-dark">@ViewData["Title"]</span>
                 </div>
-                <span class="badge bg-light text-muted border rounded-pill px-3 py-1 d-none d-sm-inline">
-                    <i class="fas fa-user-shield text-brand me-1"></i>Quản trị viên
-                </span>
+
+                <!-- Elevated System Pill -->
+                <div class="admin-system-pill">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="admin-system-badge"><i class="fas fa-crown"></i></div>
+                        <div class="min-w-0 flex-grow-1">
+                            <div class="fw-bold text-dark text-truncate" style="font-size:0.88rem;">Quản trị hệ thống</div>
+                            <div class="small text-muted d-flex align-items-center gap-1" style="font-size:0.73rem;">
+                                <span class="admin-live-dot"></span>
+                                <span>Nền tảng đang hoạt động</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grouped Navigation -->
+                <nav class="admin-side-nav" aria-label="Menu quản trị FoodOrder">
+                    <div>
+                        <div class="admin-nav-heading">Tổng quan &amp; Gian hàng</div>
+                        <a class="admin-side-link @Active("Dashboard")" asp-area="Admin" asp-controller="Admin" asp-action="Dashboard">
+                            <span class="admin-side-icon"><i class="fas fa-chart-pie"></i></span>
+                            <span class="admin-side-label">Dashboard</span>
+                        </a>
+                        <a class="admin-side-link @Active("Storefront")" asp-area="Admin" asp-controller="Admin" asp-action="Storefront">
+                            <span class="admin-side-icon"><i class="fas fa-home"></i></span>
+                            <span class="admin-side-label">Trang chủ</span>
+                        </a>
+                        <a class="admin-side-link @Active("MenuManagement")" asp-area="Admin" asp-controller="Admin" asp-action="MenuManagement">
+                            <span class="admin-side-icon"><i class="fas fa-utensils"></i></span>
+                            <span class="admin-side-label">Quản lý thực đơn</span>
+                        </a>
+                    </div>
+
+                    <div>
+                        <div class="admin-nav-heading">Vận hành &amp; Đối tác</div>
+                        <a class="admin-side-link @Active("Customers", "UserDetails")" asp-area="Admin" asp-controller="Admin" asp-action="Customers">
+                            <span class="admin-side-icon"><i class="fas fa-users"></i></span>
+                            <span class="admin-side-label">Khách hàng</span>
+                        </a>
+                        <a class="admin-side-link @Active("Drivers")" asp-area="Admin" asp-controller="Admin" asp-action="Drivers">
+                            <span class="admin-side-icon"><i class="fas fa-motorcycle"></i></span>
+                            <span class="admin-side-label">Tài xế</span>
+                            @await Component.InvokeAsync("PendingApprovalBadge", new { type = "driver" })
+                        </a>
+                        <a class="admin-side-link @Active("Restaurants", "RestaurantDetails", "CreateMenuItem", "EditMenuItem")" asp-area="Admin" asp-controller="Admin" asp-action="Restaurants">
+                            <span class="admin-side-icon"><i class="fas fa-store"></i></span>
+                            <span class="admin-side-label">Nhà hàng</span>
+                            @await Component.InvokeAsync("PendingApprovalBadge", new { type = "restaurant" })
+                        </a>
+                        <a class="admin-side-link @Active("Orders", "OrderDetails")" asp-area="Admin" asp-controller="Admin" asp-action="Orders">
+                            <span class="admin-side-icon"><i class="fas fa-receipt"></i></span>
+                            <span class="admin-side-label">Đơn đặt</span>
+                        </a>
+                        <a class="admin-side-link @Active("Vouchers")" asp-area="Admin" asp-controller="Admin" asp-action="Vouchers">
+                            <span class="admin-side-icon"><i class="fas fa-ticket-alt"></i></span>
+                            <span class="admin-side-label">Mã giảm giá</span>
+                        </a>
+                    </div>
+
+                    <div>
+                        <div class="admin-nav-heading">Kiểm duyệt</div>
+                        <a class="admin-side-link @Active("RestaurantVerifications")" asp-area="Admin" asp-controller="Admin" asp-action="RestaurantVerifications">
+                            <span class="admin-side-icon"><i class="fas fa-shield-alt"></i></span>
+                            <span class="admin-side-label">Kiểm định quán</span>
+                            @await Component.InvokeAsync("PendingApprovalBadge", new { type = "cert" })
+                        </a>
+                        <a class="admin-side-link @Active("FoodApprovals", "FoodApprovalDetails")" asp-area="Admin" asp-controller="Admin" asp-action="FoodApprovals">
+                            <span class="admin-side-icon"><i class="fas fa-check-double"></i></span>
+                            <span class="admin-side-label">Duyệt món ăn</span>
+                            @await Component.InvokeAsync("PendingApprovalBadge", new { type = "food" })
+                        </a>
+                    </div>
+                </nav>
+
+                <!-- Footer Account Strip -->
+                <div class="admin-sidebar-footer">
+                    <div class="admin-account-strip">
+                        <a asp-area="" asp-controller="Account" asp-action="Manage" class="admin-account-user text-decoration-none min-w-0">
+                            <span class="admin-user-avatar">@adminInitial</span>
+                            <span class="min-w-0">
+                                <span class="d-block admin-user-name text-truncate">@adminName</span>
+                                <span class="d-block admin-user-role">Quản trị viên</span>
+                            </span>
+                        </a>
+                        <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                            <button type="submit" class="admin-logout-btn" title="Đăng xuất" aria-label="Đăng xuất">
+                                <i class="fas fa-sign-out-alt"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
             </div>
+        </aside>
+        <div class="admin-sidebar-backdrop" id="adminSidebarBackdrop" aria-hidden="true"></div>
 
-            <main class="p-3 p-lg-4 flex-grow-1 fo-page-enter">
-                @if (TempData["SuccessMessage"] != null)
-                {
-                    <div class="alert alert-success alert-dismissible fade show rounded-4" role="alert">
-                        @TempData["SuccessMessage"]
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+        <!-- Right Main Workspace Column -->
+        <div class="admin-main-col">
+            <header class="admin-topbar">
+                <div class="admin-topbar-inner">
+                    <div class="d-flex align-items-center gap-3 min-w-0">
+                        <button type="button" class="admin-menu-trigger d-lg-none" id="adminSidebarOpen" aria-label="Mở menu quản trị">
+                            <i class="fas fa-bars"></i>
+                        </button>
+                        <div class="min-w-0">
+                            <div class="admin-topbar-title text-truncate">@pageTitle</div>
+                            <div class="admin-topbar-sub text-truncate">
+                                <span>@pageSubtitle</span>
+                                <span class="mx-1 opacity-50">·</span>
+                                <span id="adminLiveClock">@DateTime.Now.ToString("HH:mm · dd/MM/yyyy")</span>
+                            </div>
+                        </div>
                     </div>
-                }
-                @if (TempData["ErrorMessage"] != null)
-                {
-                    <div class="alert alert-danger alert-dismissible fade show rounded-4" role="alert">
-                        @TempData["ErrorMessage"]
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
-                    </div>
-                }
 
-                @RenderBody()
+                    <div class="d-flex align-items-center gap-2">
+                        <a asp-area="Admin" asp-controller="Admin" asp-action="MenuManagement"
+                           class="btn btn-sm btn-outline-brand rounded-pill px-3 d-none d-md-inline-flex align-items-center gap-2 fw-semibold">
+                            <i class="fas fa-utensils"></i>
+                            <span>Quản lý thực đơn</span>
+                        </a>
+                        <a asp-area="Admin" asp-controller="Admin" asp-action="ExportExcel"
+                           class="btn btn-sm btn-brand rounded-pill px-3 d-none d-sm-inline-flex align-items-center gap-2 fw-semibold">
+                            <i class="fas fa-file-excel"></i>
+                            <span>Xuất báo cáo</span>
+                        </a>
+
+                        <!-- Notification Bell Dropdown -->
+                        <div class="dropdown">
+                            <button type="button" class="admin-icon-pill position-relative" data-bs-toggle="dropdown" data-notif-trigger
+                                    title="Thông báo hệ thống" aria-label="Thông báo">
+                                <i class="fas fa-bell"></i>
+                                <span data-notif-badge class="admin-bell-badge d-none">0</span>
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-3" style="width:330px;max-width:92vw;">
+                                <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
+                                    <span class="fw-bold small text-dark"><i class="fas fa-bell text-brand me-1"></i>Thông báo</span>
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small text-brand fw-semibold" data-notif-mark-all>Đọc hết</button>
+                                </div>
+                                <div data-notif-list style="max-height:290px;overflow-y:auto;">
+                                    <div class="text-center text-muted small py-3">Đang tải...</div>
+                                </div>
+                                <div class="pt-2 mt-2 border-top text-center">
+                                    <a asp-area="" asp-controller="Notifications" asp-action="Index" class="small fw-semibold text-brand text-decoration-none">Xem tất cả thông báo →</a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <a asp-area="" asp-controller="Account" asp-action="Manage" class="admin-icon-pill" title="Tài khoản (@adminName)">
+                            <i class="fas fa-user"></i>
+                        </a>
+                    </div>
+                </div>
+            </header>
+
+            <main class="admin-workspace" role="main">
+                <div class="admin-workspace-inner fo-page-enter">
+                    @RenderBody()
+                </div>
             </main>
         </div>
     </div>
 
-    <!-- Live Interactive Toast Stack -->
-    <div id="foLiveToastContainer" class="fo-toast-stack" aria-live="polite" aria-atomic="true"></div>
-
-    <!-- Shared Footer -->
-    <partial name="~/Views/Shared/_Footer.cshtml" />
-
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="~/js/realtime.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            const sidebar = document.getElementById('adminSidebar');
+            const backdrop = document.getElementById('adminSidebarBackdrop');
+            const openBtn = document.getElementById('adminSidebarOpen');
+            const closeBtn = document.getElementById('adminSidebarClose');
+            function toggle(show) {
+                sidebar?.classList.toggle('is-open', show);
+                backdrop?.classList.toggle('is-open', show);
+            }
+            openBtn?.addEventListener('click', () => toggle(true));
+            closeBtn?.addEventListener('click', () => toggle(false));
+            backdrop?.addEventListener('click', () => toggle(false));
+
+            const clockEl = document.getElementById('adminLiveClock');
+            if (clockEl) {
+                setInterval(() => {
+                    const now = new Date();
+                    const hh = String(now.getHours()).padStart(2, '0');
+                    const mm = String(now.getMinutes()).padStart(2, '0');
+                    const dd = String(now.getDate()).padStart(2, '0');
+                    const mo = String(now.getMonth() + 1).padStart(2, '0');
+                    clockEl.textContent = `${hh}:${mm} · ${dd}/${mo}/${now.getFullYear()}`;
+                }, 30000);
+            }
+        })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

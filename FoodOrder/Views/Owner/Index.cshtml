@@ -1,186 +1,1190 @@
+@using System.Text.Json
 @model OwnerDashboardViewModel
 @{
-    ViewData["Title"] = "Quản lý nhà hàng";
+    ViewData["Title"] = "Tổng quan nhà hàng";
+    ViewData["OwnerSubtitle"] = "Theo dõi doanh thu, hiệu suất bếp và sức khỏe cửa hàng theo thời gian thực";
     ViewData["OwnerTab"] = "index";
     ViewData["ReturnUrl"] = Url.Action("Index", "Owner");
+
     var r = Model.Restaurant;
-}
+    var cert = Model.LatestCertification;
+    var certStatus = cert?.Status ?? VerificationStatus.Unverified;
 
-<partial name="_OwnerNav" />
-
-@if (r.Status == RestaurantStatus.PendingApproval)
-{
-    <div class="alert alert-warning small">Quán đang <strong>chờ quản trị viên duyệt</strong>. Khách chưa thấy quán trên trang chủ – bạn có thể chuẩn bị thực đơn trước.</div>
-}
-else if (r.Status == RestaurantStatus.Suspended)
-{
-    <div class="alert alert-danger small">Quán đang bị <strong>tạm khóa</strong>. Vui lòng liên hệ quản trị viên.</div>
-}
-
-<div class="bg-white border rounded-3 p-3 p-md-4 mb-3 d-flex flex-wrap align-items-center gap-3">
-    @if (!string.IsNullOrEmpty(r.ImageUrl))
+    decimal revDeltaPct = 0m;
+    bool hasYesterdayRev = Model.RevenueYesterday > 0;
+    if (hasYesterdayRev)
     {
-        <img src="@r.ImageUrl" alt="@r.Name" class="restaurant-avatar border" />
+        revDeltaPct = Math.Round((Model.RevenueToday - Model.RevenueYesterday) / Model.RevenueYesterday * 100m, 1);
     }
-    else
-    {
-        <div class="restaurant-avatar restaurant-avatar-placeholder fw-bold bg-brand text-white">@r.Name.Substring(0, 1).ToUpper()</div>
-    }
-    <div class="flex-grow-1 min-w-0">
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-            <h1 class="h5 fw-bold mb-0 text-truncate text-dark">@r.Name</h1>
-            <span class="badge rounded-pill @(r.IsOpen ? "bg-success" : "bg-secondary")">@(r.IsOpen ? "Đang mở cửa" : "Tạm đóng")</span>
+
+    var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    var initialChartsJson = JsonSerializer.Serialize(Model.InitialCharts, jsonOptions);
+
+    var historyBaseUrl = Url.Action("History", "Owner");
+    var ordersBaseUrl = Url.Action("Orders", "Owner");
+    var editItemBaseUrl = Url.Action("EditItem", "Owner");
+    var statsEndpointUrl = Url.Action("DashboardStats", "Owner");
+
+    var activeMenuCount = Model.MenuItemCount - Model.SoldOutCount;
+    var hasReadinessGap = r.Status == RestaurantStatus.PendingApproval
+                          || Model.CategoryCount == 0
+                          || Model.MenuItemCount == 0
+                          || certStatus == VerificationStatus.Unverified;
+}
+
+<!-- 1. Banner Trạng thái & Danh sách kiểm tra sẵn sàng hoạt động -->
+@if (r.Status == RestaurantStatus.Suspended)
+{
+    <div class="owner-readiness-banner is-danger mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-start gap-3">
+                <span class="owner-kpi-icon" style="--kpi-accent:#dc2626;--kpi-bg:rgba(220,38,38,0.14);">
+                    <i class="fas fa-ban"></i>
+                </span>
+                <div>
+                    <div class="fw-bold text-danger">Nhà hàng đang bị tạm khóa</div>
+                    <div class="small text-dark opacity-75">Cửa hàng tạm thời không thể nhận đơn mới. Vui lòng liên hệ quản trị viên để kiểm tra và mở lại.</div>
+                </div>
+            </div>
+            <a asp-action="Profile" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold">Xem hồ sơ quán</a>
         </div>
-        <div class="small text-muted text-truncate">@r.CuisineType · @r.OpeningHours</div>
     </div>
-    <form asp-action="ToggleOpen" method="post" data-owner-form
-          data-confirm="@(r.IsOpen ? "Tạm đóng quán? Khách sẽ không thể đặt món." : "Mở cửa quán để nhận đơn?")">
-        <button type="submit" class="btn btn-sm @(r.IsOpen ? "btn-outline-dark" : "btn-brand") px-3 py-2 fw-semibold">@(r.IsOpen ? "Tạm đóng quán" : "Mở cửa nhận đơn")</button>
-    </form>
-</div>
+}
+else if (hasReadinessGap)
+{
+    <div class="owner-readiness-banner mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2">
+            <div class="d-flex align-items-center gap-2">
+                <i class="fas fa-clipboard-check text-warning-emphasis fs-5"></i>
+                <div>
+                    @if (r.Status == RestaurantStatus.PendingApproval)
+                    {
+                        <span class="fw-bold text-dark">Quán đang chờ quản trị viên duyệt</span>
+                        <span class="small text-dark opacity-75 d-block d-md-inline ms-md-2">Khách chưa thấy quán trên trang chủ — hãy hoàn thiện sẵn danh mục, thực đơn &amp; chứng nhận.</span>
+                    }
+                    else
+                    {
+                        <span class="fw-bold text-dark">Hoàn thiện cửa hàng để thu hút nhiều đơn hơn</span>
+                        <span class="small text-dark opacity-75 d-block d-md-inline ms-md-2">Hoàn tất các mục dưới đây để khách hàng tin tưởng đặt món.</span>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <a asp-action="Profile" class="owner-checklist-chip is-done">
+                <i class="fas fa-check-circle"></i> Hồ sơ quán
+            </a>
+            <a asp-action="Categories" class="owner-checklist-chip @(Model.CategoryCount > 0 ? "is-done" : null)">
+                <i class="fas @(Model.CategoryCount > 0 ? "fa-check-circle" : "fa-circle-plus")"></i>
+                Danh mục (@Model.CategoryCount)
+            </a>
+            <a asp-action="Menu" class="owner-checklist-chip @(Model.MenuItemCount > 0 ? "is-done" : null)">
+                <i class="fas @(Model.MenuItemCount > 0 ? "fa-check-circle" : "fa-circle-plus")"></i>
+                Thực đơn (@Model.MenuItemCount món)
+            </a>
+            <a asp-action="Certification" class="owner-checklist-chip @(certStatus == VerificationStatus.Verified ? "is-done" : null)">
+                <i class="fas @(certStatus == VerificationStatus.Verified ? "fa-shield-check" : "fa-shield-alt")"></i>
+                Chứng nhận: @certStatus.GetDisplayName()
+            </a>
+        </div>
+    </div>
+}
 
-<div class="bg-white border rounded-3 p-3 p-md-4 mb-3">
-    <h2 class="h6 fw-bold mb-3">Thống kê doanh thu &amp; đơn hàng theo tháng</h2>
+<!-- 2. Store Command Hero Card -->
+<section class="owner-hero-card mb-4">
+    <div class="position-relative" style="z-index: 2;">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3 min-w-0">
+                @if (!string.IsNullOrEmpty(r.ImageUrl))
+                {
+                    <img src="@r.ImageUrl" alt="@r.Name" class="owner-hero-avatar" />
+                }
+                else
+                {
+                    <div class="owner-hero-avatar owner-hero-avatar-fallback">@r.Name.Substring(0, 1).ToUpper()</div>
+                }
+                <div class="min-w-0">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <h1 class="owner-hero-name mb-0 text-truncate">@r.Name</h1>
+                        <span class="owner-hero-pill @(r.IsOpen ? "is-open" : "is-closed")">
+                            <span class="owner-live-dot @(r.IsOpen ? "is-open" : "is-closed")"></span>
+                            @(r.IsOpen ? "Đang mở cửa" : "Tạm đóng")
+                        </span>
+                        @if (certStatus == VerificationStatus.Verified)
+                        {
+                            <span class="owner-hero-pill is-verified">
+                                <i class="fas fa-badge-check"></i> Đã kiểm định ATTP
+                            </span>
+                        }
+                    </div>
+                    <div class="owner-hero-meta">
+                        <span><i class="fas fa-utensils"></i>@r.CuisineType</span>
+                        <span><i class="fas fa-clock"></i>@r.OpeningHours</span>
+                        <span><i class="fas fa-location-dot"></i>@r.Area</span>
+                        <span><i class="fas fa-star"></i>@(r.AverageRating > 0 ? $"{r.AverageRating:0.0} ({r.TotalReviews} đánh giá)" : "Chưa có đánh giá")</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a asp-action="ExportExcel" class="btn owner-hero-btn-light d-inline-flex align-items-center gap-2" title="Xuất báo cáo Excel">
+                    <i class="fas fa-file-excel text-success"></i>
+                    <span>Excel</span>
+                </a>
+                <a asp-action="ExportPdf" class="btn owner-hero-btn-light d-inline-flex align-items-center gap-2" title="Xuất báo cáo PDF">
+                    <i class="fas fa-file-pdf text-danger"></i>
+                    <span>PDF</span>
+                </a>
+                <a asp-action="Orders" asp-route-tab="new" class="btn owner-hero-btn-light d-inline-flex align-items-center gap-2">
+                    <i class="fas fa-bell-concierge"></i>
+                    <span>Đơn chờ (@Model.NewOrderCount)</span>
+                </a>
+                <a asp-action="CreateItem" class="btn owner-hero-btn-light d-inline-flex align-items-center gap-2">
+                    <i class="fas fa-plus"></i>
+                    <span>Thêm món</span>
+                </a>
+                @if (r.Status != RestaurantStatus.Suspended)
+                {
+                    <form asp-action="ToggleOpen" method="post" class="d-inline" data-owner-form
+                          data-confirm="@(r.IsOpen ? "Tạm đóng quán? Khách sẽ không thể đặt món." : "Mở cửa quán để bắt đầu nhận đơn?")">
+                        <button type="submit" class="btn @(r.IsOpen ? "btn-outline-danger bg-white" : "btn-brand") rounded-3 px-3 py-2 fw-semibold">
+                            <i class="fas fa-power-off me-1"></i>
+                            @(r.IsOpen ? "Tạm đóng quán" : "Mở cửa nhận đơn")
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 3. Executive KPI Grid (6 chỉ số cốt lõi cho Chủ nhà hàng) -->
+<section class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3 mb-4" aria-label="Chỉ số vận hành chính">
+    <!-- KPI 1: Doanh thu hôm nay -->
+    <div class="col">
+        <a asp-action="History" asp-route-status="@OrderStatus.Delivered" asp-route-fromDate="@DateTime.Today.ToString("yyyy-MM-dd")"
+           class="owner-kpi-card" style="--kpi-accent:#e8281a;--kpi-bg:rgba(232,40,26,0.1);">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                    <div class="owner-kpi-label">Doanh thu món hôm nay</div>
+                    <div class="owner-kpi-value tabular-nums">@Model.RevenueToday.ToString("N0") <span class="fs-6 fw-bold text-muted">đ</span></div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-coins"></i></span>
+            </div>
+            <div class="owner-kpi-foot">
+                <span>Tháng này: <strong class="text-dark tabular-nums">@Model.RevenueThisMonth.ToString("N0") đ</strong></span>
+                @if (hasYesterdayRev)
+                {
+                    <span class="owner-trend-pill @(revDeltaPct >= 0 ? "is-up" : "is-down") tabular-nums">
+                        <i class="fas @(revDeltaPct >= 0 ? "fa-arrow-trend-up" : "fa-arrow-trend-down")"></i>
+                        @(revDeltaPct >= 0 ? "+" : "")@revDeltaPct%
+                    </span>
+                }
+                else
+                {
+                    <span class="owner-trend-pill is-flat">Hôm qua: 0 đ</span>
+                }
+            </div>
+        </a>
+    </div>
+
+    <!-- KPI 2: Đơn cần xử lý -->
+    <div class="col">
+        <a asp-action="Orders" asp-route-tab="@(Model.NewOrderCount > 0 ? "new" : "processing")"
+           class="owner-kpi-card" style="--kpi-accent:#f59e0b;--kpi-bg:rgba(245,158,11,0.14);">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                    <div class="owner-kpi-label">Đơn hàng đang hoạt động</div>
+                    <div class="owner-kpi-value tabular-nums">@(Model.NewOrderCount + Model.InProgressCount)</div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-fire"></i></span>
+            </div>
+            <div class="owner-kpi-foot">
+                <span><strong class="text-dark">@Model.NewOrderCount</strong> chờ nhận · <strong class="text-dark">@Model.InProgressCount</strong> đang làm</span>
+                @if (Model.NewOrderCount > 0)
+                {
+                    <span class="owner-trend-pill is-warn"><i class="fas fa-bolt"></i> Cần nhận ngay</span>
+                }
+                else
+                {
+                    <span class="owner-trend-pill is-flat">Bếp đang rảnh</span>
+                }
+            </div>
+        </a>
+    </div>
+
+    <!-- KPI 3: Đơn giao thành công hôm nay -->
+    <div class="col">
+        <a asp-action="History" asp-route-status="@OrderStatus.Delivered"
+           class="owner-kpi-card" style="--kpi-accent:#16a34a;--kpi-bg:rgba(22,163,74,0.12);">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                    <div class="owner-kpi-label">Đã giao hôm nay</div>
+                    <div class="owner-kpi-value tabular-nums">@Model.DeliveredTodayCount <span class="fs-6 fw-semibold text-muted">đơn</span></div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-circle-check"></i></span>
+            </div>
+            <div class="owner-kpi-foot">
+                <span>Tổng tích lũy: <strong class="text-dark tabular-nums">@Model.DeliveredAllTimeCount</strong> đơn</span>
+                <span class="owner-trend-pill @(Model.CompletionRate >= 80 || Model.TotalOrdersAllTime == 0 ? "is-up" : "is-warn") tabular-nums">
+                    Hoàn thành @Model.CompletionRate.ToString("0.#")%
+                </span>
+            </div>
+        </a>
+    </div>
+
+    <!-- KPI 4: Giá trị đơn trung bình -->
+    <div class="col">
+        <a asp-action="History"
+           class="owner-kpi-card" style="--kpi-accent:#3b82f6;--kpi-bg:rgba(59,130,246,0.12);">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                    <div class="owner-kpi-label">Giá trị đơn trung bình (AOV)</div>
+                    <div class="owner-kpi-value tabular-nums">@Model.AverageOrderValue.ToString("N0") <span class="fs-6 fw-bold text-muted">đ</span></div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-receipt"></i></span>
+            </div>
+            <div class="owner-kpi-foot">
+                <span>Tổng <strong class="text-dark tabular-nums">@Model.TotalOrdersAllTime</strong> đơn · <strong class="text-danger tabular-nums">@Model.CancelledAllTimeCount</strong> hủy</span>
+                <span class="owner-trend-pill is-flat">Tiền món</span>
+            </div>
+        </a>
+    </div>
+
+    <!-- KPI 5: Sức khỏe thực đơn -->
+    <div class="col">
+        <a asp-action="Menu"
+           class="owner-kpi-card" style="--kpi-accent:#ea580c;--kpi-bg:rgba(234,88,12,0.12);">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                    <div class="owner-kpi-label">Sức khỏe thực đơn</div>
+                    <div class="owner-kpi-value tabular-nums">@Model.MenuItemCount <span class="fs-6 fw-semibold text-muted">món</span></div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-utensils"></i></span>
+            </div>
+            <div class="owner-kpi-foot">
+                <span><strong class="text-success">@activeMenuCount</strong> bán · <strong class="@(Model.SoldOutCount > 0 ? "text-danger" : "text-dark")">@Model.SoldOutCount</strong> hết</span>
+                @if (Model.PendingMenuCount > 0)
+                {
+                    <span class="owner-trend-pill is-warn">@Model.PendingMenuCount chờ duyệt</span>
+                }
+                else if (Model.RejectedMenuCount > 0)
+                {
+                    <span class="owner-trend-pill is-down">@Model.RejectedMenuCount bị từ chối</span>
+                }
+                else
+                {
+                    <span class="owner-trend-pill is-up">@Model.CategoryCount danh mục</span>
+                }
+            </div>
+        </a>
+    </div>
+
+    <!-- KPI 6: Uy tín & Kiểm định -->
+    <div class="col">
+        <a asp-action="Certification"
+           class="owner-kpi-card" style="--kpi-accent:#8b5cf6;--kpi-bg:rgba(139,92,246,0.12);">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                    <div class="owner-kpi-label">Đánh giá &amp; Kiểm định</div>
+                    <div class="owner-kpi-value tabular-nums">
+                        @(r.AverageRating > 0 ? r.AverageRating.ToString("0.0") : "—")
+                        <span class="fs-6 fw-bold text-warning"><i class="fas fa-star"></i></span>
+                    </div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-shield-alt"></i></span>
+            </div>
+            <div class="owner-kpi-foot">
+                <span><strong class="text-dark tabular-nums">@r.TotalReviews</strong> đánh giá khách</span>
+                <span class="owner-trend-pill @(certStatus == VerificationStatus.Verified ? "is-up" : certStatus == VerificationStatus.Pending ? "is-warn" : certStatus == VerificationStatus.Rejected ? "is-down" : "is-flat")">
+                    @certStatus.GetDisplayName()
+                </span>
+            </div>
+        </a>
+    </div>
+</section>
+
+<!-- 4. Analytics Studio Header & Global Timeframe Switcher -->
+<section class="mb-4" aria-label="Phân tích và biểu đồ tương tác">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+        <div>
+            <h2 class="h5 fw-bold mb-0">Phân tích kinh doanh</h2>
+            <div class="small text-muted">Chọn mốc thời gian để đồng bộ toàn bộ biểu đồ · Nhấp vào cột hoặc lát cắt để xem chi tiết</div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span id="chartLoadingSpinner" class="small text-muted d-none">
+                <span class="spinner-border spinner-border-sm text-brand me-1" role="status"></span>Đang cập nhật...
+            </span>
+            <div class="owner-seg-control" id="rangeSwitcher" role="group" aria-label="Chọn khoảng thời gian">
+                <button type="button" class="owner-seg-btn" data-range="7d">7 ngày</button>
+                <button type="button" class="owner-seg-btn" data-range="30d">30 ngày</button>
+                <button type="button" class="owner-seg-btn is-active" data-range="6m">6 tháng</button>
+                <button type="button" class="owner-seg-btn" data-range="12m">12 tháng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 1: Main Revenue & Orders Chart (8 cols) + Order Status Breakdown Doughnut (4 cols) -->
+    <div class="row g-3 mb-3">
+        <div class="col-xl-8">
+            <div class="owner-surface h-100 d-flex flex-column">
+                <div class="owner-surface-header">
+                    <div>
+                        <h3 class="owner-surface-title">
+                            <span class="owner-surface-title-icon"><i class="fas fa-chart-column"></i></span>
+                            Doanh thu &amp; Lưu lượng đơn hàng
+                        </h3>
+                        <div class="owner-surface-sub" id="mainChartSubtitle">Kỳ thống kê: @Model.InitialCharts.RangeLabel</div>
+                    </div>
+                    <div class="owner-seg-control" id="metricSwitcher" role="group" aria-label="Chế độ hiển thị biểu đồ">
+                        <button type="button" class="owner-seg-btn is-active" data-mode="combo">Kết hợp</button>
+                        <button type="button" class="owner-seg-btn" data-mode="revenue">Doanh thu</button>
+                        <button type="button" class="owner-seg-btn" data-mode="orders">Số đơn</button>
+                    </div>
+                </div>
+
+                <!-- Dynamic Period Summary Strip -->
+                <div class="owner-period-strip">
+                    <div>
+                        <div class="owner-period-stat-label">Doanh thu kỳ</div>
+                        <div class="owner-period-stat-val text-brand tabular-nums" id="periodRevenueVal">@Model.InitialCharts.PeriodRevenue.ToString("N0") đ</div>
+                    </div>
+                    <div>
+                        <div class="owner-period-stat-label">Tổng số đơn</div>
+                        <div class="owner-period-stat-val tabular-nums" id="periodOrdersVal">@Model.InitialCharts.PeriodOrders</div>
+                    </div>
+                    <div>
+                        <div class="owner-period-stat-label">Giá trị TB/đơn</div>
+                        <div class="owner-period-stat-val tabular-nums" id="periodAovVal">@Model.InitialCharts.PeriodAvgOrderValue.ToString("N0") đ</div>
+                    </div>
+                    <div>
+                        <div class="owner-period-stat-label">Tỷ lệ hoàn thành</div>
+                        <div class="owner-period-stat-val text-success tabular-nums" id="periodRateVal">@Model.InitialCharts.PeriodCompletionRate.ToString("0.#")%</div>
+                    </div>
+                </div>
+
+                <div class="owner-surface-body flex-grow-1 d-flex flex-column">
+                    <div class="owner-chart-stage flex-grow-1">
+                        <canvas id="ownerMainChart"></canvas>
+                        <div id="mainChartEmpty" class="owner-chart-empty-hint @(Model.InitialCharts.PeriodOrders > 0 ? "d-none" : null)">
+                            <div class="owner-chart-empty-icon"><i class="fas fa-chart-line"></i></div>
+                            <div class="fw-bold text-dark mb-1">Chưa có giao dịch trong <span id="mainChartEmptyRange">@Model.InitialCharts.RangeLabel</span></div>
+                            <div class="small text-muted mb-3" style="max-width: 360px;">Khi khách đặt và hoàn tất đơn hàng, biểu đồ doanh thu và lưu lượng đơn sẽ tự động cập nhật tại đây.</div>
+                            <div class="d-flex flex-wrap justify-content-center gap-2">
+                                <a asp-action="Menu" class="btn btn-sm btn-brand rounded-pill px-3">Quản lý thực đơn</a>
+                                <a asp-action="Orders" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Kiểm tra đơn đến</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Click Drilldown Bar -->
+                    <div id="chartDrilldownBar" class="owner-drilldown-bar d-none">
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <span class="fw-bold text-dark"><i class="fas fa-calendar-day text-brand me-1"></i><span id="drillLabel"></span></span>
+                            <span class="tabular-nums">Doanh thu: <strong class="text-brand" id="drillRevenue"></strong></span>
+                            <span class="tabular-nums">Tổng đơn: <strong id="drillOrders"></strong> (<span class="text-success" id="drillDelivered"></span> giao · <span class="text-danger" id="drillCancelled"></span> hủy)</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <a id="drillHistoryLink" href="@historyBaseUrl" class="btn btn-sm btn-brand rounded-pill px-3">
+                                Xem đơn kỳ này <i class="fas fa-arrow-right ms-1"></i>
+                            </a>
+                            <button type="button" id="drillCloseBtn" class="btn btn-sm btn-link text-muted p-1" aria-label="Đóng">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Order Status Doughnut -->
+        <div class="col-xl-4">
+            <div class="owner-surface h-100 d-flex flex-column">
+                <div class="owner-surface-header">
+                    <div>
+                        <h3 class="owner-surface-title">
+                            <span class="owner-surface-title-icon"><i class="fas fa-chart-pie"></i></span>
+                            Cơ cấu trạng thái đơn
+                        </h3>
+                        <div class="owner-surface-sub">Nhấp vào trạng thái để lọc nhanh đơn hàng</div>
+                    </div>
+                </div>
+                <div class="owner-surface-body flex-grow-1 d-flex flex-column justify-content-between">
+                    <div class="owner-doughnut-wrap">
+                        <canvas id="ownerStatusChart"></canvas>
+                        <div class="owner-doughnut-center">
+                            <div class="owner-doughnut-total tabular-nums" id="doughnutCenterVal">@Model.InitialCharts.PeriodOrders</div>
+                            <div class="owner-doughnut-sub" id="doughnutCenterLabel">Tổng đơn kỳ</div>
+                        </div>
+                    </div>
+                    <div class="owner-status-legend" id="ownerStatusLegend"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 2: Top Selling Dishes (6 cols) + Peak Hours Demand (6 cols) -->
     <div class="row g-3">
-        <div class="col-lg-7">
-            <canvas id="ownerRevenueChart" height="120"></canvas>
+        <div class="col-lg-6">
+            <div class="owner-surface h-100 d-flex flex-column">
+                <div class="owner-surface-header">
+                    <div>
+                        <h3 class="owner-surface-title">
+                            <span class="owner-surface-title-icon"><i class="fas fa-award"></i></span>
+                            Top món bán chạy
+                        </h3>
+                        <div class="owner-surface-sub">Nhấp vào tên/cột món để mở chỉnh sửa nhanh</div>
+                    </div>
+                    <div class="owner-seg-control" id="topDishSwitcher" role="group" aria-label="Sắp xếp top món">
+                        <button type="button" class="owner-seg-btn is-active" data-dish-metric="revenue">Doanh thu</button>
+                        <button type="button" class="owner-seg-btn" data-dish-metric="qty">Số lượng</button>
+                    </div>
+                </div>
+                <div class="owner-surface-body flex-grow-1">
+                    <div class="owner-chart-stage-sm">
+                        <canvas id="ownerTopDishesChart"></canvas>
+                        <div id="topDishesEmpty" class="owner-chart-empty-hint @(Model.InitialCharts.TopDishes.Any() ? "d-none" : null)">
+                            <div class="owner-chart-empty-icon"><i class="fas fa-utensils"></i></div>
+                            <div class="fw-semibold text-dark mb-1">Chưa có thống kê món bán chạy</div>
+                            <div class="small text-muted mb-2">Dữ liệu sẽ xuất hiện khi có đơn hàng đặt món trong kỳ chọn.</div>
+                            <a asp-action="CreateItem" class="btn btn-sm btn-outline-brand rounded-pill px-3">+ Thêm món mới</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="col-lg-5">
-            <canvas id="ownerOrdersChart" height="155"></canvas>
-        </div>
-    </div>
-</div>
 
-<div class="row g-2 mb-2">
-    <div class="col-4">
-        <a asp-action="Orders" asp-route-tab="new" class="d-block text-decoration-none stat-tile bg-warning-subtle">
-            <div class="stat-value text-warning-emphasis">@Model.NewOrderCount</div>
-            <div class="stat-label">Đơn mới</div>
-        </a>
-    </div>
-    <div class="col-4">
-        <a asp-action="Orders" asp-route-tab="processing" class="d-block text-decoration-none stat-tile bg-primary-subtle">
-            <div class="stat-value text-primary">@Model.InProgressCount</div>
-            <div class="stat-label">Đang xử lý</div>
-        </a>
-    </div>
-    <div class="col-4">
-        <a asp-action="History" asp-route-status="@OrderStatus.Delivered" asp-route-fromDate="@DateTime.Today.ToString("yyyy-MM-dd")" class="d-block text-decoration-none stat-tile bg-success-subtle">
-            <div class="stat-value text-success">@Model.DeliveredTodayCount</div>
-            <div class="stat-label">Đã giao hôm nay</div>
-        </a>
-    </div>
-</div>
-<div class="d-flex flex-wrap justify-content-between gap-2 small text-muted mb-4 px-1">
-    <span>Doanh thu món hôm nay: <strong class="text-brand">@Model.RevenueToday.ToString("N0") đ</strong></span>
-    <a asp-action="Menu" asp-route-available="false" class="text-decoration-none text-muted">
-        Thực đơn: @Model.MenuItemCount món · <span class="@(Model.SoldOutCount > 0 ? "text-danger" : null)">@Model.SoldOutCount hết món</span>
-    </a>
-</div>
-
-<section class="mb-4">
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <h2 class="h5 fw-bold mb-0">Đơn mới chờ nhận</h2>
-        <a asp-action="Orders" asp-route-tab="new" class="small text-brand text-decoration-none">Xem tất cả</a>
-    </div>
-    @if (Model.NewOrders.Any())
-    {
-        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
-            @foreach (var order in Model.NewOrders)
-            {
-                <div class="col"><partial name="_OrderCard" model="order" /></div>
-            }
+        <div class="col-lg-6">
+            <div class="owner-surface h-100 d-flex flex-column">
+                <div class="owner-surface-header">
+                    <div>
+                        <h3 class="owner-surface-title">
+                            <span class="owner-surface-title-icon"><i class="fas fa-clock"></i></span>
+                            Khung giờ cao điểm
+                        </h3>
+                        <div class="owner-surface-sub">Phân bổ lượng đơn theo khung giờ để chủ động nhân sự bếp</div>
+                    </div>
+                    <span class="owner-trend-pill is-warn tabular-nums" id="peakHourBadge">
+                        <i class="fas fa-bolt"></i> @Model.InitialCharts.PeakHourLabel
+                    </span>
+                </div>
+                <div class="owner-surface-body flex-grow-1">
+                    <div class="owner-chart-stage-sm">
+                        <canvas id="ownerPeakHoursChart"></canvas>
+                        <div id="peakHoursEmpty" class="owner-chart-empty-hint @(Model.InitialCharts.PeriodOrders > 0 ? "d-none" : null)">
+                            <div class="owner-chart-empty-icon"><i class="fas fa-business-time"></i></div>
+                            <div class="fw-semibold text-dark mb-1">Chưa ghi nhận khung giờ đặt món</div>
+                            <div class="small text-muted">Biểu đồ giúp bạn nhận diện giờ cao điểm trưa / tối để chuẩn bị nguyên liệu kịp lúc.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-    }
-    else
-    {
-        <div class="empty-state">
-            <p class="mb-1">Chưa có đơn mới.</p>
-            <p class="small mb-0">Hãy chắc chắn quán đang mở cửa và thực đơn có món <a asp-action="Menu" class="text-brand">còn bán</a>.</p>
-        </div>
-    }
+    </div>
 </section>
 
-<section>
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <h2 class="h5 fw-bold mb-0">Đang xử lý</h2>
-        <a asp-action="Orders" asp-route-tab="processing" class="small text-brand text-decoration-none">Xem tất cả</a>
-    </div>
-    @if (Model.InProgressOrders.Any())
-    {
-        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
-            @foreach (var order in Model.InProgressOrders)
-            {
-                <div class="col"><partial name="_OrderCard" model="order" /></div>
-            }
+<!-- 5. Operational Command Deck: Live Orders + Menu Alerts -->
+<section class="row g-3" aria-label="Điều hành đơn hàng và cảnh báo bếp">
+    <div class="col-xl-8 d-flex flex-column gap-3">
+        <!-- Đơn mới chờ nhận -->
+        <div class="owner-surface">
+            <div class="owner-surface-header">
+                <div>
+                    <h2 class="owner-surface-title">
+                        <span class="owner-surface-title-icon" style="color:#d97706;background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.2);">
+                            <i class="fas fa-bell"></i>
+                        </span>
+                        Đơn mới chờ nhận
+                        <span class="badge rounded-pill @(Model.NewOrderCount > 0 ? "bg-warning text-dark" : "bg-secondary-subtle text-dark") tabular-nums">@Model.NewOrderCount</span>
+                    </h2>
+                    <div class="owner-surface-sub">Ưu tiên tiếp nhận sớm để tài xế được điều phối nhanh hơn</div>
+                </div>
+                <a asp-action="Orders" asp-route-tab="new" class="btn btn-sm btn-outline-brand rounded-pill px-3">
+                    Xem tất cả <i class="fas fa-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="owner-surface-body">
+                @if (Model.NewOrders.Any())
+                {
+                    <div class="row row-cols-1 row-cols-md-2 g-3">
+                        @foreach (var order in Model.NewOrders)
+                        {
+                            <div class="col"><partial name="_OrderCard" model="order" /></div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state py-4">
+                        <div class="empty-state-icon"><i class="fas fa-inbox"></i></div>
+                        <div class="fw-bold text-dark mb-1">Chưa có đơn mới chờ nhận</div>
+                        <p class="small mb-0">Đảm bảo quán đang <strong>mở cửa</strong> và thực đơn có món <a asp-action="Menu" class="text-brand fw-semibold">còn bán</a>.</p>
+                    </div>
+                }
+            </div>
         </div>
-    }
-    else
-    {
-        <div class="empty-state">
-            <p class="mb-1">Không có đơn nào đang xử lý.</p>
-            <a asp-action="History" class="small text-brand">Xem lịch sử đơn</a>
-        </div>
-    }
-</section>
 
+        <!-- Đang xử lý tại bếp -->
+        <div class="owner-surface">
+            <div class="owner-surface-header">
+                <div>
+                    <h2 class="owner-surface-title">
+                        <span class="owner-surface-title-icon" style="color:#2563eb;background:rgba(59,130,246,0.12);border-color:rgba(59,130,246,0.2);">
+                            <i class="fas fa-fire"></i>
+                        </span>
+                        Đang xử lý tại bếp
+                        <span class="badge rounded-pill bg-primary-subtle text-primary tabular-nums">@Model.InProgressCount</span>
+                    </h2>
+                    <div class="owner-surface-sub">Đơn đã nhận và đang chuẩn bị giao cho tài xế</div>
+                </div>
+                <a asp-action="Orders" asp-route-tab="processing" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                    Xem hàng đợi <i class="fas fa-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="owner-surface-body">
+                @if (Model.InProgressOrders.Any())
+                {
+                    <div class="row row-cols-1 row-cols-md-2 g-3">
+                        @foreach (var order in Model.InProgressOrders)
+                        {
+                            <div class="col"><partial name="_OrderCard" model="order" /></div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state py-4">
+                        <div class="empty-state-icon" style="color:#2563eb;border-color:rgba(59,130,246,0.16);"><i class="fas fa-mug-hot"></i></div>
+                        <div class="fw-bold text-dark mb-1">Bếp hiện không có đơn tồn</div>
+                        <a asp-action="History" class="small text-brand fw-semibold text-decoration-none">Xem lịch sử đơn hàng →</a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Cảnh báo thực đơn & Lối tắt vận hành -->
+    <div class="col-xl-4 d-flex flex-column gap-3">
+        <div class="owner-surface">
+            <div class="owner-surface-header">
+                <div>
+                    <h2 class="owner-surface-title">
+                        <span class="owner-surface-title-icon"><i class="fas fa-triangle-exclamation"></i></span>
+                        Cần chú ý trên thực đơn
+                    </h2>
+                    <div class="owner-surface-sub">Món hết hàng, đang chờ duyệt hoặc bị từ chối</div>
+                </div>
+                <a asp-action="Menu" class="small text-brand fw-semibold text-decoration-none">Mở thực đơn</a>
+            </div>
+            <div class="owner-surface-body">
+                @if (Model.AlertMenuItems.Any())
+                {
+                    <div class="vstack gap-2">
+                        @foreach (var item in Model.AlertMenuItems)
+                        {
+                            <div class="owner-alert-row">
+                                <div class="min-w-0">
+                                    <div class="fw-semibold text-dark small text-truncate" title="@item.Name">@item.Name</div>
+                                    <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                                        <span class="text-muted" style="font-size:0.72rem;">@item.Category.Name</span>
+                                        @if (!item.IsAvailable)
+                                        {
+                                            <span class="badge rounded-pill bg-danger-subtle text-danger" style="font-size:0.68rem;">Hết món</span>
+                                        }
+                                        @if (item.ApprovalStatus == FoodApprovalStatus.Pending)
+                                        {
+                                            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis" style="font-size:0.68rem;">Chờ duyệt</span>
+                                        }
+                                        else if (item.ApprovalStatus == FoodApprovalStatus.Rejected)
+                                        {
+                                            <span class="badge rounded-pill bg-danger text-white" style="font-size:0.68rem;">Từ chối</span>
+                                        }
+                                    </div>
+                                </div>
+                                <a asp-action="EditItem" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary rounded-pill px-3 flex-shrink-0">Sửa</a>
+                            </div>
+                        }
+                    </div>
+                }
+                else if (Model.MenuItemCount == 0)
+                {
+                    <div class="text-center py-3">
+                        <div class="small text-muted mb-2">Bạn chưa đăng món ăn nào lên thực đơn.</div>
+                        <div class="d-flex justify-content-center gap-2">
+                            <a asp-action="CreateItem" class="btn btn-sm btn-brand rounded-pill px-3">+ Thêm món</a>
+                            <a asp-action="BulkCreateMenuItems" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Đăng nhiều món</a>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex align-items-center gap-2 text-success small fw-semibold py-2">
+                        <i class="fas fa-circle-check fs-5"></i>
+                        <span>Tất cả @Model.MenuItemCount món đều đã duyệt và sẵn sàng mở bán!</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Quick Actions Card -->
+        <div class="owner-surface">
+            <div class="owner-surface-header">
+                <h2 class="owner-surface-title">
+                    <span class="owner-surface-title-icon"><i class="fas fa-bolt"></i></span>
+                    Thao tác nhanh
+                </h2>
+            </div>
+            <div class="owner-surface-body">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <a asp-action="CreateItem" class="owner-alert-row text-decoration-none flex-column align-items-start gap-1 h-100">
+                            <i class="fas fa-plus-circle text-brand fs-5"></i>
+                            <span class="fw-bold small text-dark">Thêm món mới</span>
+                            <span class="text-muted" style="font-size:0.72rem;">Tạo món lẻ có ảnh</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a asp-action="BulkCreateMenuItems" class="owner-alert-row text-decoration-none flex-column align-items-start gap-1 h-100">
+                            <i class="fas fa-layer-group text-warning-emphasis fs-5"></i>
+                            <span class="fw-bold small text-dark">Đăng nhiều món</span>
+                            <span class="text-muted" style="font-size:0.72rem;">Nhập nhanh bảng</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a asp-action="Categories" class="owner-alert-row text-decoration-none flex-column align-items-start gap-1 h-100">
+                            <i class="fas fa-folder-tree text-primary fs-5"></i>
+                            <span class="fw-bold small text-dark">Danh mục món</span>
+                            <span class="text-muted" style="font-size:0.72rem;">@Model.CategoryCount danh mục</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a asp-action="Certification" class="owner-alert-row text-decoration-none flex-column align-items-start gap-1 h-100">
+                            <i class="fas fa-shield-alt text-success fs-5"></i>
+                            <span class="fw-bold small text-dark">Chứng nhận</span>
+                            <span class="text-muted" style="font-size:0.72rem;">@certStatus.GetDisplayName()</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script>
         (function () {
-            const labels = @Html.Raw(ViewData["MonthLabels"] ?? "[]");
-            const counts = @Html.Raw(ViewData["MonthlyOrderCounts"] ?? "[]");
-            const revenues = @Html.Raw(ViewData["MonthlyRevenues"] ?? "[]");
+            const initialData = @Html.Raw(initialChartsJson);
+            const statsEndpoint = '@statsEndpointUrl';
+            const historyBaseUrl = '@historyBaseUrl';
+            const ordersBaseUrl = '@ordersBaseUrl';
+            const editItemBaseUrl = '@editItemBaseUrl';
 
-            const revCtx = document.getElementById('ownerRevenueChart');
-            if (revCtx) {
-                new Chart(revCtx, {
-                    type: 'bar',
-                    data: {
-                        labels: labels,
-                        datasets: [{
-                            label: 'Doanh thu món (đ)',
-                            data: revenues,
-                            backgroundColor: '#FFC629',
-                            borderColor: '#090909',
-                            borderWidth: 1,
-                            borderRadius: 6
-                        }]
-                    },
+            let currentData = initialData;
+            let mainMode = 'combo';       // combo | revenue | orders
+            let topDishMetric = 'revenue'; // revenue | qty
+            let mainChart = null;
+            let statusChart = null;
+            let topDishesChart = null;
+            let peakHoursChart = null;
+
+            const vndFmt = new Intl.NumberFormat('vi-VN');
+            const formatVnd = (val) => vndFmt.format(Math.round(val || 0)) + ' đ';
+            const formatCompactVnd = (val) => {
+                if (!val) return '0 đ';
+                if (val >= 1000000) return (val / 1000000).toFixed(val % 1000000 === 0 ? 0 : 1) + 'tr';
+                if (val >= 1000) return Math.round(val / 1000) + 'k';
+                return val + ' đ';
+            };
+
+            const baseFont = { family: '"Be Vietnam Pro", system-ui, sans-serif', size: 12 };
+            const tooltipStyle = {
+                backgroundColor: 'rgba(255, 253, 249, 0.97)',
+                titleColor: '#231915',
+                bodyColor: '#5c4e43',
+                borderColor: 'rgba(232, 40, 26, 0.22)',
+                borderWidth: 1,
+                padding: 12,
+                cornerRadius: 12,
+                titleFont: { ...baseFont, weight: '700', size: 13 },
+                bodyFont: { ...baseFont, size: 12 },
+                displayColors: true,
+                boxPadding: 5
+            };
+
+            function updateSummaryStrip(data) {
+                document.getElementById('mainChartSubtitle').textContent = 'Kỳ thống kê: ' + data.rangeLabel + ' · Nhấp vào cột để xem đơn';
+                document.getElementById('periodRevenueVal').textContent = formatVnd(data.periodRevenue);
+                document.getElementById('periodOrdersVal').textContent = vndFmt.format(data.periodOrders);
+                document.getElementById('periodAovVal').textContent = formatVnd(data.periodAvgOrderValue);
+                document.getElementById('periodRateVal').textContent = (data.periodCompletionRate || 0).toFixed(1).replace(/\.0$/, '') + '%';
+                document.getElementById('peakHourBadge').innerHTML = '<i class="fas fa-bolt"></i> ' + data.peakHourLabel;
+
+                const emptyEl = document.getElementById('mainChartEmpty');
+                const emptyRange = document.getElementById('mainChartEmptyRange');
+                if (emptyRange) emptyRange.textContent = data.rangeLabel;
+                if (emptyEl) emptyEl.classList.toggle('d-none', data.periodOrders > 0);
+
+                const peakEmpty = document.getElementById('peakHoursEmpty');
+                if (peakEmpty) peakEmpty.classList.toggle('d-none', data.periodOrders > 0);
+
+                const dishEmpty = document.getElementById('topDishesEmpty');
+                if (dishEmpty) dishEmpty.classList.toggle('d-none', (data.topDishes && data.topDishes.length > 0));
+            }
+
+            function showDrilldown(bucket) {
+                const bar = document.getElementById('chartDrilldownBar');
+                if (!bar || !bucket) return;
+                document.getElementById('drillLabel').textContent = bucket.label + ' (' + bucket.fromDate + (bucket.fromDate !== bucket.toDate ? ' → ' + bucket.toDate : '') + ')';
+                document.getElementById('drillRevenue').textContent = formatVnd(bucket.revenue);
+                document.getElementById('drillOrders').textContent = bucket.orderCount;
+                document.getElementById('drillDelivered').textContent = bucket.deliveredCount;
+                document.getElementById('drillCancelled').textContent = bucket.cancelledCount;
+                document.getElementById('drillHistoryLink').href = historyBaseUrl + '?fromDate=' + encodeURIComponent(bucket.fromDate) + '&toDate=' + encodeURIComponent(bucket.toDate);
+                bar.classList.remove('d-none');
+            }
+
+            document.getElementById('drillCloseBtn')?.addEventListener('click', function () {
+                document.getElementById('chartDrilldownBar')?.classList.add('d-none');
+            });
+
+            function renderMainChart(data) {
+                const ctx = document.getElementById('ownerMainChart');
+                if (!ctx) return;
+
+                const labels = data.series.map(s => s.label);
+                const revenues = data.series.map(s => s.revenue);
+                const orders = data.series.map(s => s.orderCount);
+                const maxRev = Math.max(0, ...revenues);
+                const maxOrd = Math.max(0, ...orders);
+
+                const gCtx = ctx.getContext('2d');
+                const revGradient = gCtx.createLinearGradient(0, 0, 0, 290);
+                revGradient.addColorStop(0, 'rgba(232, 40, 26, 0.88)');
+                revGradient.addColorStop(1, 'rgba(246, 166, 35, 0.72)');
+
+                const orderFill = gCtx.createLinearGradient(0, 0, 0, 290);
+                orderFill.addColorStop(0, 'rgba(246, 166, 35, 0.32)');
+                orderFill.addColorStop(1, 'rgba(246, 166, 35, 0.02)');
+
+                const datasets = [];
+                if (mainMode === 'combo' || mainMode === 'revenue') {
+                    datasets.push({
+                        type: 'bar',
+                        label: 'Doanh thu món (đ)',
+                        data: revenues,
+                        yAxisID: 'yRev',
+                        backgroundColor: revGradient,
+                        hoverBackgroundColor: '#e8281a',
+                        borderRadius: 8,
+                        maxBarThickness: 38,
+                        order: 2
+                    });
+                }
+                if (mainMode === 'combo' || mainMode === 'orders') {
+                    datasets.push({
+                        type: 'line',
+                        label: 'Số đơn hàng',
+                        data: orders,
+                        yAxisID: mainMode === 'combo' ? 'yOrd' : 'yOrdSingle',
+                        borderColor: '#4f46e5',
+                        backgroundColor: mainMode === 'orders' ? orderFill : 'transparent',
+                        fill: mainMode === 'orders',
+                        borderWidth: 2.5,
+                        tension: 0.36,
+                        pointRadius: data.series.length > 15 ? 3 : 5,
+                        pointHoverRadius: 7,
+                        pointBackgroundColor: '#ffffff',
+                        pointBorderColor: '#4f46e5',
+                        pointBorderWidth: 2.5,
+                        order: 1
+                    });
+                }
+
+                const scales = {
+                    x: {
+                        grid: { display: false },
+                        ticks: { font: baseFont, color: '#6b625a', maxRotation: 0, autoSkipPadding: 14 }
+                    }
+                };
+
+                if (mainMode === 'combo' || mainMode === 'revenue') {
+                    scales.yRev = {
+                        type: 'linear',
+                        position: 'left',
+                        beginAtZero: true,
+                        suggestedMax: maxRev === 0 ? 500000 : undefined,
+                        grid: { color: 'rgba(26, 20, 16, 0.06)' },
+                        ticks: {
+                            font: baseFont,
+                            color: '#6b625a',
+                            callback: (val) => formatCompactVnd(val)
+                        }
+                    };
+                }
+
+                if (mainMode === 'combo') {
+                    scales.yOrd = {
+                        type: 'linear',
+                        position: 'right',
+                        beginAtZero: true,
+                        suggestedMax: maxOrd === 0 ? 5 : undefined,
+                        grid: { drawOnChartArea: false },
+                        ticks: {
+                            font: baseFont,
+                            color: '#6b625a',
+                            precision: 0
+                        }
+                    };
+                } else if (mainMode === 'orders') {
+                    scales.yOrdSingle = {
+                        type: 'linear',
+                        position: 'left',
+                        beginAtZero: true,
+                        suggestedMax: maxOrd === 0 ? 5 : undefined,
+                        grid: { color: 'rgba(26, 20, 16, 0.06)' },
+                        ticks: {
+                            font: baseFont,
+                            color: '#6b625a',
+                            precision: 0
+                        }
+                    };
+                }
+
+                if (mainChart) mainChart.destroy();
+                mainChart = new Chart(ctx, {
+                    data: { labels, datasets },
                     options: {
                         responsive: true,
-                        animation: { duration: 900, easing: 'easeOutQuart' },
-                        scales: { y: { beginAtZero: true } }
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        animation: { duration: 550, easing: 'easeOutQuart' },
+                        onHover: (event, elements) => {
+                            event.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+                        },
+                        onClick: (event, elements) => {
+                            if (elements.length > 0) {
+                                const idx = elements[0].index;
+                                showDrilldown(currentData.series[idx]);
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                align: 'end',
+                                labels: { font: { ...baseFont, weight: '600' }, color: '#575049', usePointStyle: true, boxWidth: 8, padding: 14 }
+                            },
+                            tooltip: {
+                                ...tooltipStyle,
+                                callbacks: {
+                                    label: function (context) {
+                                        if (context.dataset.yAxisID === 'yRev') {
+                                            return ' Doanh thu: ' + formatVnd(context.parsed.y);
+                                        }
+                                        return ' Tổng đơn: ' + context.parsed.y + ' đơn';
+                                    },
+                                    afterBody: function (items) {
+                                        if (!items.length) return '';
+                                        const b = currentData.series[items[0].dataIndex];
+                                        if (!b) return '';
+                                        const lines = [
+                                            'Đã giao: ' + b.deliveredCount + ' · Đã hủy: ' + b.cancelledCount
+                                        ];
+                                        if (b.avgOrderValue > 0) {
+                                            lines.push('TB/đơn: ' + formatVnd(b.avgOrderValue));
+                                        }
+                                        lines.push('→ Nhấp để xem đơn kỳ này');
+                                        return lines;
+                                    }
+                                }
+                            }
+                        },
+                        scales
                     }
                 });
             }
 
-            const ordCtx = document.getElementById('ownerOrdersChart');
-            if (ordCtx) {
-                new Chart(ordCtx, {
-                    type: 'line',
+            function renderStatusChart(data) {
+                const ctx = document.getElementById('ownerStatusChart');
+                const legendEl = document.getElementById('ownerStatusLegend');
+                const centerVal = document.getElementById('doughnutCenterVal');
+                const centerLbl = document.getElementById('doughnutCenterLabel');
+                if (!ctx || !legendEl) return;
+
+                const total = data.periodOrders || 0;
+                if (centerVal) centerVal.textContent = vndFmt.format(total);
+                if (centerLbl) centerLbl.textContent = 'Tổng đơn kỳ';
+
+                const activeItems = data.statusBreakdown.filter(x => x.count > 0);
+                const hasData = activeItems.length > 0;
+
+                const chartLabels = hasData ? activeItems.map(x => x.label) : ['Chưa có đơn'];
+                const chartValues = hasData ? activeItems.map(x => x.count) : [1];
+                const chartColors = hasData ? activeItems.map(x => x.color) : ['#ebe5dc'];
+
+                function targetUrlForStatus(item) {
+                    if (item.statusKey === 'Placed') return ordersBaseUrl + '?tab=new';
+                    if (item.statusKey === 'Accepted' || item.statusKey === 'Preparing') return ordersBaseUrl + '?tab=processing';
+                    return historyBaseUrl + '?status=' + encodeURIComponent(item.statusKey);
+                }
+
+                if (statusChart) statusChart.destroy();
+                statusChart = new Chart(ctx, {
+                    type: 'doughnut',
                     data: {
-                        labels: labels,
+                        labels: chartLabels,
+                        datasets: [{
+                            data: chartValues,
+                            backgroundColor: chartColors,
+                            borderWidth: hasData ? 3 : 0,
+                            borderColor: '#ffffff',
+                            hoverOffset: hasData ? 8 : 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '70%',
+                        animation: { duration: 550 },
+                        onHover: (event, elements) => {
+                            event.native.target.style.cursor = (hasData && elements.length) ? 'pointer' : 'default';
+                            if (hasData && elements.length) {
+                                const item = activeItems[elements[0].index];
+                                const pct = total > 0 ? Math.round(item.count / total * 100) : 0;
+                                centerVal.textContent = item.count + ' (' + pct + '%)';
+                                centerLbl.textContent = item.label;
+                            } else {
+                                centerVal.textContent = vndFmt.format(total);
+                                centerLbl.textContent = 'Tổng đơn kỳ';
+                            }
+                        },
+                        onClick: (event, elements) => {
+                            if (hasData && elements.length) {
+                                const item = activeItems[elements[0].index];
+                                window.location.href = targetUrlForStatus(item);
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                enabled: hasData,
+                                ...tooltipStyle,
+                                callbacks: {
+                                    label: function (context) {
+                                        const count = context.parsed;
+                                        const pct = total > 0 ? ((count / total) * 100).toFixed(1) : '0';
+                                        return ' ' + context.label + ': ' + count + ' đơn (' + pct + '%)';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // Interactive clickable legend
+                legendEl.innerHTML = data.statusBreakdown.map(item => {
+                    const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
+                    return `<a class="owner-legend-item" href="${targetUrlForStatus(item)}" title="Xem các đơn ở trạng thái ${item.label}">
+                        <span class="owner-legend-dot" style="background:${item.color};"></span>
+                        <span class="text-truncate flex-grow-1">${item.label}</span>
+                        <strong class="tabular-nums">${item.count}</strong>
+                        <span class="text-muted tabular-nums" style="font-size:0.69rem;">${pct}%</span>
+                    </a>`;
+                }).join('');
+            }
+
+            function renderTopDishesChart(data) {
+                const ctx = document.getElementById('ownerTopDishesChart');
+                if (!ctx) return;
+
+                const dishes = [...(data.topDishes || [])];
+                dishes.sort((a, b) => topDishMetric === 'qty' ? (b.quantitySold - a.quantitySold) : (b.revenue - a.revenue));
+
+                const labels = dishes.map(d => d.name.length > 26 ? d.name.slice(0, 24) + '…' : d.name);
+                const values = dishes.map(d => topDishMetric === 'qty' ? d.quantitySold : d.revenue);
+
+                if (topDishesChart) topDishesChart.destroy();
+                topDishesChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels.length ? labels : [''],
+                        datasets: [{
+                            label: topDishMetric === 'qty' ? 'Số phần bán' : 'Doanh thu (đ)',
+                            data: values.length ? values : [0],
+                            backgroundColor: dishes.map((_, i) => i === 0 ? '#e8281a' : i === 1 ? '#f6a623' : 'rgba(232, 40, 26, 0.58)'),
+                            hoverBackgroundColor: '#c01e12',
+                            borderRadius: 7,
+                            maxBarThickness: 24
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 480 },
+                        onHover: (event, elements) => {
+                            event.native.target.style.cursor = (dishes.length && elements.length) ? 'pointer' : 'default';
+                        },
+                        onClick: (event, elements) => {
+                            if (dishes.length && elements.length) {
+                                const dish = dishes[elements[0].index];
+                                if (dish && dish.menuItemId) {
+                                    window.location.href = editItemBaseUrl + '/' + dish.menuItemId;
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                enabled: dishes.length > 0,
+                                ...tooltipStyle,
+                                callbacks: {
+                                    title: (items) => dishes[items[0].dataIndex]?.name || '',
+                                    label: (context) => {
+                                        const d = dishes[context.dataIndex];
+                                        return [
+                                            ' Doanh thu: ' + formatVnd(d.revenue),
+                                            ' Đã bán: ' + d.quantitySold + ' phần · ' + d.categoryName,
+                                            ' → Nhấp để chỉnh sửa món'
+                                        ];
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                grid: { color: 'rgba(26, 20, 16, 0.06)' },
+                                ticks: {
+                                    font: baseFont,
+                                    color: '#6b625a',
+                                    precision: 0,
+                                    callback: (val) => topDishMetric === 'qty' ? val : formatCompactVnd(val)
+                                }
+                            },
+                            y: {
+                                grid: { display: false },
+                                ticks: { font: { ...baseFont, weight: '600' }, color: '#1a1614' }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function renderPeakHoursChart(data) {
+                const ctx = document.getElementById('ownerPeakHoursChart');
+                if (!ctx) return;
+
+                const slots = data.peakHours || [];
+                const counts = slots.map(s => s.orderCount);
+                const maxCount = Math.max(0, ...counts);
+
+                if (peakHoursChart) peakHoursChart.destroy();
+                peakHoursChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: slots.map(s => s.label),
                         datasets: [{
                             label: 'Số đơn hàng',
                             data: counts,
-                            borderColor: '#090909',
-                            backgroundColor: 'rgba(255, 198, 41, 0.25)',
-                            fill: true,
-                            tension: 0.35,
-                            pointBackgroundColor: '#FFC629',
-                            pointBorderColor: '#090909',
-                            pointRadius: 4
+                            backgroundColor: counts.map(c => (maxCount > 0 && c === maxCount) ? '#e8281a' : 'rgba(246, 166, 35, 0.75)'),
+                            hoverBackgroundColor: '#e8281a',
+                            borderRadius: 8,
+                            maxBarThickness: 34
                         }]
                     },
                     options: {
                         responsive: true,
-                        animation: { duration: 900, easing: 'easeOutQuart' },
-                        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                        maintainAspectRatio: false,
+                        animation: { duration: 480 },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                ...tooltipStyle,
+                                callbacks: {
+                                    label: function (context) {
+                                        const slot = slots[context.dataIndex];
+                                        return [
+                                            ' Số đơn: ' + slot.orderCount + ' đơn',
+                                            ' Doanh thu giao: ' + formatVnd(slot.revenue)
+                                        ];
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                ticks: { font: baseFont, color: '#6b625a' }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                suggestedMax: maxCount === 0 ? 5 : undefined,
+                                grid: { color: 'rgba(26, 20, 16, 0.06)' },
+                                ticks: { font: baseFont, color: '#6b625a', precision: 0 }
+                            }
+                        }
                     }
                 });
             }
+
+            function renderAll(data) {
+                currentData = data;
+                updateSummaryStrip(data);
+                renderMainChart(data);
+                renderStatusChart(data);
+                renderTopDishesChart(data);
+                renderPeakHoursChart(data);
+            }
+
+            // Switch time range via AJAX
+            document.querySelectorAll('#rangeSwitcher [data-range]').forEach(btn => {
+                btn.addEventListener('click', async function () {
+                    const range = this.getAttribute('data-range');
+                    if (this.classList.contains('is-active')) return;
+
+                    document.querySelectorAll('#rangeSwitcher [data-range]').forEach(b => b.classList.remove('is-active'));
+                    this.classList.add('is-active');
+                    document.getElementById('chartDrilldownBar')?.classList.add('d-none');
+
+                    const spinner = document.getElementById('chartLoadingSpinner');
+                    spinner?.classList.remove('d-none');
+                    try {
+                        const res = await fetch(statsEndpoint + '?range=' + encodeURIComponent(range), {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                        });
+                        if (res.ok) {
+                            const fresh = await res.json();
+                            renderAll(fresh);
+                        }
+                    } finally {
+                        spinner?.classList.add('d-none');
+                    }
+                });
+            });
+
+            // Switch main chart display mode
+            document.querySelectorAll('#metricSwitcher [data-mode]').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    mainMode = this.getAttribute('data-mode');
+                    document.querySelectorAll('#metricSwitcher [data-mode]').forEach(b => b.classList.remove('is-active'));
+                    this.classList.add('is-active');
+                    renderMainChart(currentData);
+                });
+            });
+
+            // Switch top dishes metric
+            document.querySelectorAll('#topDishSwitcher [data-dish-metric]').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    topDishMetric = this.getAttribute('data-dish-metric');
+                    document.querySelectorAll('#topDishSwitcher [data-dish-metric]').forEach(b => b.classList.remove('is-active'));
+                    this.classList.add('is-active');
+                    renderTopDishesChart(currentData);
+                });
+            });
+
+            renderAll(initialData);
         })();
     </script>
 }

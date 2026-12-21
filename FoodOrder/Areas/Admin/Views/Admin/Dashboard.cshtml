@@ -1,114 +1,400 @@
-@model IEnumerable<Order>
+@using System.Text.Json
+@model AdminDashboardViewModel
 @{
     ViewData["Title"] = "Tổng quan hệ thống";
+    ViewData["AdminSubtitle"] = "Theo dõi doanh thu toàn sàn, hiệu suất đơn hàng, nhà hàng đối tác và hàng đợi kiểm duyệt";
+
+    var monthLabelsJson = JsonSerializer.Serialize(Model.MonthLabels);
+    var monthlyCountsJson = JsonSerializer.Serialize(Model.MonthlyOrderCounts);
+    var monthlyRevenuesJson = JsonSerializer.Serialize(Model.MonthlyRevenues);
+    var statusLabelsJson = JsonSerializer.Serialize(Model.StatusBreakdown.Select(s => s.Label));
+    var statusCountsJson = JsonSerializer.Serialize(Model.StatusBreakdown.Select(s => s.Count));
+    var statusColorsJson = JsonSerializer.Serialize(Model.StatusBreakdown.Select(s => s.Color));
+
+    var totalPendingQueue = Model.PendingRestaurants + Model.PendingMenuItems + Model.PendingDrivers + Model.PendingCertifications;
+    var maxTopRev = Model.TopRestaurants.Any() ? Model.TopRestaurants.Max(x => x.Revenue) : 1m;
+    if (maxTopRev <= 0) maxTopRev = 1m;
 }
 
-<!-- Monthly Animated Charts (12 Months) -->
-<div class="row g-3 mb-4">
-    <div class="col-lg-8">
-        <div class="bg-white border rounded-4 p-3 p-md-4 h-100 shadow-sm">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <div>
-                    <h3 class="h5 fw-bold mb-0">Doanh thu theo tháng (12 tháng gần nhất)</h3>
-                    <span class="text-muted small">Tổng doanh thu từ các đơn hàng đã giao thành công</span>
-                </div>
-                <span class="badge rounded-pill px-3 py-2" style="background: var(--fo-brand-soft); color: var(--primary);">
-                    <i class="fas fa-chart-line me-1"></i>Biểu đồ đường
-                </span>
-            </div>
-            <div style="position: relative; height: 340px;">
-                <canvas id="adminRevenueChart"></canvas>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-4">
-        <div class="bg-white border rounded-4 p-3 p-md-4 h-100 shadow-sm d-flex flex-column">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <div>
-                    <h3 class="h6 fw-bold mb-0">Số lượng đơn hàng (12 tháng)</h3>
-                    <span class="text-muted small">Tỷ trọng đơn đặt theo từng tháng</span>
-                </div>
-                <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-2 py-1">
-                    <i class="fas fa-chart-pie me-1"></i>12 tháng
-                </span>
-            </div>
-            <div class="flex-grow-1 d-flex align-items-center justify-content-center" style="position: relative; min-height: 310px;">
-                <canvas id="adminOrdersChart"></canvas>
-                <div id="adminOrdersEmpty" class="text-center text-muted small d-none">
-                    <i class="fas fa-chart-pie fa-2x opacity-25 mb-2 d-block"></i>
-                    Chưa có đơn hàng trong 12 tháng gần nhất.
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Operational KPI Strip -->
-<div class="bg-white border rounded-4 mb-4 shadow-sm">
-    <div class="row row-cols-1 row-cols-sm-3 g-0 divide-x">
-        <div class="col p-3 p-md-4 border-bottom border-sm-bottom-0 border-sm-end">
-            <div class="text-muted small fw-medium mb-1">Người dùng hệ thống</div>
-            <div class="d-flex align-items-baseline justify-content-between">
-                <span class="fs-3 fw-bold text-dark">@ViewData["TotalUsers"]</span>
-                <a asp-action="Customers" class="small text-decoration-none text-dark fw-semibold">@ViewData["TotalCustomers"] khách hàng &rarr;</a>
-            </div>
-        </div>
-        <div class="col p-3 p-md-4 border-bottom border-sm-bottom-0 border-sm-end">
-            <div class="text-muted small fw-medium mb-1">Nhà hàng đối tác</div>
-            <div class="d-flex align-items-baseline justify-content-between">
-                <span class="fs-3 fw-bold text-dark">@ViewData["TotalRestaurants"]</span>
-                <a asp-action="Restaurants" class="small text-decoration-none fw-semibold @(Convert.ToInt32(ViewData["PendingRestaurants"]) > 0 ? "text-warning" : "text-dark")">
-                    @ViewData["PendingRestaurants"] chờ duyệt &rarr;
-                </a>
-            </div>
-        </div>
-        <div class="col p-3 p-md-4">
-            <div class="text-muted small fw-medium mb-1">Đơn đặt &amp; Thực đơn</div>
-            <div class="d-flex align-items-baseline justify-content-between">
-                <span class="fs-3 fw-bold text-dark">@ViewData["TotalOrders"]</span>
-                <a asp-action="Orders" class="small text-decoration-none text-dark fw-semibold">@ViewData["TotalMenuItems"] món ăn &rarr;</a>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Recent Orders Table -->
-<div class="bg-white border rounded-4 shadow-sm overflow-hidden">
-    <div class="px-3 px-md-4 py-3 border-bottom d-flex justify-content-between align-items-center">
+<!-- 1. Executive Command Hero -->
+<section class="admin-hero-card mb-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div>
-            <h2 class="h6 fw-bold mb-0">Đơn đặt gần đây</h2>
-            <span class="text-muted small">8 đơn hàng mới nhất trên toàn hệ thống</span>
-        </div>
-        <a asp-action="Orders" class="btn btn-sm btn-outline-brand rounded-pill px-3">Xem tất cả</a>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th class="ps-3 ps-md-4">Mã đơn</th>
-                    <th>Khách hàng</th>
-                    <th>Nhà hàng</th>
-                    <th class="text-end">Tổng tiền</th>
-                    <th>Trạng thái</th>
-                    <th class="text-end pe-3 pe-md-4">Thao tác</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!Model.Any())
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="admin-hero-pill">
+                    <span class="admin-live-dot"></span> Hệ thống vận hành ổn định
+                </span>
+                @if (totalPendingQueue > 0)
                 {
-                    <tr><td colspan="6" class="text-center text-muted py-4">Chưa có đơn hàng nào.</td></tr>
+                    <span class="badge rounded-pill bg-warning text-dark px-3 py-2 fw-semibold">
+                        <i class="fas fa-bell me-1"></i>@totalPendingQueue mục đang chờ kiểm duyệt
+                    </span>
+                }
+            </div>
+            <h1 class="h3 fw-bold mb-1">Trung tâm Điều hành FoodOrder</h1>
+            <p class="small text-muted mb-0">
+                Tổng hợp số liệu trực tiếp từ <strong>@Model.TotalRestaurants nhà hàng</strong>, <strong>@Model.TotalMenuItems món ăn</strong>, <strong>@Model.TotalDrivers tài xế</strong> và <strong>@Model.TotalOrders đơn hàng</strong>.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a asp-action="MenuManagement" class="btn admin-hero-btn-light d-inline-flex align-items-center gap-2">
+                <i class="fas fa-utensils text-brand"></i><span>Quản lý thực đơn</span>
+            </a>
+            <a asp-action="ExportExcel" class="btn admin-hero-btn-light d-inline-flex align-items-center gap-2">
+                <i class="fas fa-file-excel text-success"></i><span>Xuất Excel</span>
+            </a>
+            <a asp-action="ExportPdf" class="btn admin-hero-btn-light d-inline-flex align-items-center gap-2">
+                <i class="fas fa-file-pdf text-danger"></i><span>Xuất PDF</span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- 2. Executive 6-KPI Grid -->
+<section class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3 mb-4" aria-label="Chỉ số điều hành chính">
+    <div class="col">
+        <a asp-action="Orders" asp-route-status="@OrderStatus.Delivered" class="admin-kpi-card" style="--kpi-accent:#e8281a;--kpi-bg:rgba(232,40,26,0.1);">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="admin-kpi-label">Tổng doanh thu hệ thống</div>
+                    <div class="admin-kpi-value tabular-nums">@Model.TotalRevenueAllTime.ToString("N0") <span class="fs-6 fw-bold text-muted">đ</span></div>
+                </div>
+                <span class="admin-kpi-icon"><i class="fas fa-coins"></i></span>
+            </div>
+            <div class="admin-kpi-foot">
+                <span>Tháng này: <strong class="text-dark tabular-nums">@Model.RevenueThisMonth.ToString("N0") đ</strong></span>
+                <span class="text-success fw-semibold tabular-nums">Hôm nay: @Model.RevenueToday.ToString("N0")đ</span>
+            </div>
+        </a>
+    </div>
+
+    <div class="col">
+        <a asp-action="Orders" class="admin-kpi-card" style="--kpi-accent:#16a34a;--kpi-bg:rgba(22,163,74,0.12);">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="admin-kpi-label">Tổng đơn &amp; Tỷ lệ hoàn thành</div>
+                    <div class="admin-kpi-value tabular-nums">@Model.TotalOrders <span class="fs-6 fw-bold text-success">(@Model.CompletionRate.ToString("0.0")%)</span></div>
+                </div>
+                <span class="admin-kpi-icon"><i class="fas fa-receipt"></i></span>
+            </div>
+            <div class="admin-kpi-foot">
+                <span>Đã giao: <strong class="text-success">@Model.DeliveredOrders</strong> · Đang chạy: <strong class="text-primary">@Model.ActiveOrders</strong></span>
+                <span class="text-danger">Hủy: @Model.CancelledOrders</span>
+            </div>
+        </a>
+    </div>
+
+    <div class="col">
+        <a asp-action="Vouchers" class="admin-kpi-card" style="--kpi-accent:#f59e0b;--kpi-bg:rgba(245,158,11,0.14);">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="admin-kpi-label">Giá trị đơn TB (AOV)</div>
+                    <div class="admin-kpi-value tabular-nums">@Model.AverageOrderValue.ToString("N0") <span class="fs-6 fw-bold text-muted">đ</span></div>
+                </div>
+                <span class="admin-kpi-icon"><i class="fas fa-ticket-alt"></i></span>
+            </div>
+            <div class="admin-kpi-foot">
+                <span>Voucher đang chạy: <strong class="text-dark">@Model.ActiveVouchers mã</strong></span>
+                <span>Đã giảm: <strong>@Model.TotalVoucherDiscount.ToString("N0")đ</strong></span>
+            </div>
+        </a>
+    </div>
+
+    <div class="col">
+        <a asp-action="Restaurants" class="admin-kpi-card" style="--kpi-accent:#ea580c;--kpi-bg:rgba(234,88,12,0.12);">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="admin-kpi-label">Nhà hàng đối tác</div>
+                    <div class="admin-kpi-value tabular-nums">@Model.TotalRestaurants</div>
+                </div>
+                <span class="admin-kpi-icon"><i class="fas fa-store"></i></span>
+            </div>
+            <div class="admin-kpi-foot">
+                <span>Đã duyệt: <strong class="text-success">@Model.ApprovedRestaurants</strong> · VSATTP: <strong class="text-primary">@Model.VerifiedCertifications</strong></span>
+                @if (Model.PendingRestaurants > 0)
+                {
+                    <span class="text-warning-emphasis fw-bold">@Model.PendingRestaurants chờ duyệt</span>
                 }
                 else
                 {
-                    @foreach (var o in Model)
+                    <span class="text-muted">Khóa: @Model.SuspendedRestaurants</span>
+                }
+            </div>
+        </a>
+    </div>
+
+    <div class="col">
+        <a asp-action="Drivers" class="admin-kpi-card" style="--kpi-accent:#3b82f6;--kpi-bg:rgba(59,130,246,0.12);">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="admin-kpi-label">Người dùng &amp; Tài xế</div>
+                    <div class="admin-kpi-value tabular-nums">@Model.TotalUsers</div>
+                </div>
+                <span class="admin-kpi-icon"><i class="fas fa-users"></i></span>
+            </div>
+            <div class="admin-kpi-foot">
+                <span>@Model.TotalCustomers khách · @Model.TotalOwners chủ quán</span>
+                <span class="text-success fw-semibold">@Model.OnlineDrivers/@Model.TotalDrivers tài xế online</span>
+            </div>
+        </a>
+    </div>
+
+    <div class="col">
+        <a asp-action="MenuManagement" class="admin-kpi-card" style="--kpi-accent:#8b5cf6;--kpi-bg:rgba(139,92,246,0.12);">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="admin-kpi-label">Thực đơn toàn hệ thống</div>
+                    <div class="admin-kpi-value tabular-nums">@Model.TotalMenuItems <span class="fs-6 fw-normal text-muted">món</span></div>
+                </div>
+                <span class="admin-kpi-icon"><i class="fas fa-utensils"></i></span>
+            </div>
+            <div class="admin-kpi-foot">
+                <span>Đã duyệt: <strong class="text-success">@Model.ApprovedMenuItems</strong></span>
+                <span class="@(Model.PendingMenuItems > 0 ? "text-warning-emphasis fw-bold" : "text-muted")">
+                    Chờ duyệt: @Model.PendingMenuItems · Từ chối: @Model.RejectedMenuItems
+                </span>
+            </div>
+        </a>
+    </div>
+</section>
+
+<!-- 3. Actionable Pending Approvals Queue -->
+<section class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-4" aria-label="Hàng đợi cần xử lý">
+    <div class="col">
+        <a asp-action="Restaurants" asp-route-status="@RestaurantStatus.PendingApproval"
+           class="admin-queue-card @(Model.PendingRestaurants > 0 ? "has-pending" : null)">
+            <div class="d-flex align-items-center gap-2">
+                <span class="admin-surface-title-icon"><i class="fas fa-store"></i></span>
+                <div>
+                    <div class="small fw-bold">Quán chờ duyệt</div>
+                    <div class="text-muted" style="font-size:0.74rem;">Phê duyệt đối tác mới</div>
+                </div>
+            </div>
+            <span class="badge rounded-pill @(Model.PendingRestaurants > 0 ? "bg-warning text-dark" : "bg-light text-muted border") px-3 py-2 fw-bold">
+                @Model.PendingRestaurants
+            </span>
+        </a>
+    </div>
+    <div class="col">
+        <a asp-action="FoodApprovals" asp-route-status="@FoodApprovalStatus.Pending"
+           class="admin-queue-card @(Model.PendingMenuItems > 0 ? "has-pending" : null)">
+            <div class="d-flex align-items-center gap-2">
+                <span class="admin-surface-title-icon"><i class="fas fa-utensils"></i></span>
+                <div>
+                    <div class="small fw-bold">Món chờ duyệt</div>
+                    <div class="text-muted" style="font-size:0.74rem;">Kiểm duyệt món mới / sửa</div>
+                </div>
+            </div>
+            <span class="badge rounded-pill @(Model.PendingMenuItems > 0 ? "bg-warning text-dark" : "bg-light text-muted border") px-3 py-2 fw-bold">
+                @Model.PendingMenuItems
+            </span>
+        </a>
+    </div>
+    <div class="col">
+        <a asp-action="Drivers" asp-route-isApproved="false"
+           class="admin-queue-card @(Model.PendingDrivers > 0 ? "has-pending" : null)">
+            <div class="d-flex align-items-center gap-2">
+                <span class="admin-surface-title-icon"><i class="fas fa-motorcycle"></i></span>
+                <div>
+                    <div class="small fw-bold">Tài xế chờ duyệt</div>
+                    <div class="text-muted" style="font-size:0.74rem;">Xét duyệt hồ sơ xe</div>
+                </div>
+            </div>
+            <span class="badge rounded-pill @(Model.PendingDrivers > 0 ? "bg-warning text-dark" : "bg-light text-muted border") px-3 py-2 fw-bold">
+                @Model.PendingDrivers
+            </span>
+        </a>
+    </div>
+    <div class="col">
+        <a asp-action="RestaurantVerifications" asp-route-status="@VerificationStatus.Pending"
+           class="admin-queue-card @(Model.PendingCertifications > 0 ? "has-pending" : null)">
+            <div class="d-flex align-items-center gap-2">
+                <span class="admin-surface-title-icon"><i class="fas fa-shield-alt"></i></span>
+                <div>
+                    <div class="small fw-bold">Hồ sơ VSATTP</div>
+                    <div class="text-muted" style="font-size:0.74rem;">Chứng nhận kiểm định quán</div>
+                </div>
+            </div>
+            <span class="badge rounded-pill @(Model.PendingCertifications > 0 ? "bg-warning text-dark" : "bg-light text-muted border") px-3 py-2 fw-bold">
+                @Model.PendingCertifications
+            </span>
+        </a>
+    </div>
+</section>
+
+<!-- 4. Primary Charts Row: 12-Month Revenue + Order Status Breakdown -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="admin-surface h-100">
+            <div class="admin-surface-header">
+                <div>
+                    <h2 class="admin-surface-title">
+                        <span class="admin-surface-title-icon"><i class="fas fa-chart-line"></i></span>
+                        Doanh thu theo tháng (12 tháng gần nhất)
+                    </h2>
+                    <div class="admin-surface-sub">Tổng doanh thu các đơn đã giao thành công toàn hệ thống</div>
+                </div>
+                <span class="badge rounded-pill px-3 py-2" style="background:rgba(232,40,26,0.1);color:var(--primary);">
+                    <i class="fas fa-chart-area me-1"></i>12 tháng
+                </span>
+            </div>
+            <div class="admin-surface-body">
+                <div style="position: relative; height: 320px;">
+                    <canvas id="adminRevenueChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="admin-surface h-100 d-flex flex-column">
+            <div class="admin-surface-header">
+                <div>
+                    <h2 class="admin-surface-title">
+                        <span class="admin-surface-title-icon"><i class="fas fa-chart-pie"></i></span>
+                        Phân bổ trạng thái đơn
+                    </h2>
+                    <div class="admin-surface-sub">Tỷ trọng vòng đời @Model.TotalOrders đơn hàng</div>
+                </div>
+            </div>
+            <div class="admin-surface-body flex-grow-1 d-flex align-items-center justify-content-center">
+                <div style="position: relative; width: 100%; height: 300px;">
+                    <canvas id="adminStatusChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 5. Secondary Analytics Row: 12-Month Order Volume + Top 5 Revenue Restaurants -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="admin-surface h-100">
+            <div class="admin-surface-header">
+                <div>
+                    <h2 class="admin-surface-title">
+                        <span class="admin-surface-title-icon"><i class="fas fa-chart-bar"></i></span>
+                        Sản lượng đơn hàng (12 tháng)
+                    </h2>
+                    <div class="admin-surface-sub">Số lượng đơn phát sinh mỗi tháng trên toàn nền tảng</div>
+                </div>
+            </div>
+            <div class="admin-surface-body">
+                <div style="position: relative; height: 270px;">
+                    <canvas id="adminOrdersBarChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="admin-surface h-100">
+            <div class="admin-surface-header">
+                <div>
+                    <h2 class="admin-surface-title">
+                        <span class="admin-surface-title-icon"><i class="fas fa-trophy"></i></span>
+                        Top 5 Nhà hàng doanh thu cao nhất
+                    </h2>
+                    <div class="admin-surface-sub">Xếp hạng theo tổng giá trị đơn đã giao thành công</div>
+                </div>
+                <a asp-action="Restaurants" class="small fw-semibold text-brand text-decoration-none">Xem tất cả →</a>
+            </div>
+            <div class="admin-surface-body">
+                @if (!Model.TopRestaurants.Any())
+                {
+                    <div class="text-center text-muted small py-5">Chưa có dữ liệu đơn đã giao.</div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @for (var idx = 0; idx < Model.TopRestaurants.Count; idx++)
+                        {
+                            var tr = Model.TopRestaurants[idx];
+                            var pct = Math.Min(100, Math.Round((double)(tr.Revenue / maxTopRev) * 100, 1));
+                            <a asp-action="RestaurantDetails" asp-route-id="@tr.RestaurantId" class="text-decoration-none text-dark d-block">
+                                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                    <div class="d-flex align-items-center gap-2 min-w-0">
+                                        <span class="badge rounded-pill @(idx == 0 ? "bg-brand" : "bg-light text-dark border") fw-bold">#@(idx + 1)</span>
+                                        <img src="@(string.IsNullOrEmpty(tr.ImageUrl) ? "/images/sarab/menu/1.jpg" : tr.ImageUrl)"
+                                             alt="@tr.Name" class="rounded-3 object-fit-cover flex-shrink-0" style="width:36px;height:36px;" />
+                                        <div class="min-w-0">
+                                            <div class="fw-bold small text-truncate">@tr.Name</div>
+                                            <div class="text-muted" style="font-size:0.72rem;">@tr.Area · @tr.DeliveredOrders đơn · ★ @tr.AverageRating.ToString("0.0")</div>
+                                        </div>
+                                    </div>
+                                    <div class="fw-bold text-brand small tabular-nums text-nowrap">@tr.Revenue.ToString("N0") đ</div>
+                                </div>
+                                <div class="progress rounded-pill" style="height:6px;background:var(--ad-surface-recessed);">
+                                    <div class="progress-bar rounded-pill" style="width:@pct%;background:linear-gradient(90deg,var(--primary),#f6a623);"></div>
+                                </div>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 6. Recent Orders Table -->
+<div class="admin-surface">
+    <div class="admin-surface-header">
+        <div>
+            <h2 class="admin-surface-title">
+                <span class="admin-surface-title-icon"><i class="fas fa-clock"></i></span>
+                Đơn đặt gần đây
+            </h2>
+            <div class="admin-surface-sub">10 đơn hàng mới nhất trên toàn hệ thống</div>
+        </div>
+        <a asp-action="Orders" class="btn btn-sm btn-outline-brand rounded-pill px-3 fw-semibold">Xem tất cả đơn</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-4">Mã đơn</th>
+                    <th>Khách hàng</th>
+                    <th>Nhà hàng</th>
+                    <th>Tài xế</th>
+                    <th>Thanh toán</th>
+                    <th class="text-end">Tổng tiền</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end pe-4">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.RecentOrders.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">Chưa có đơn hàng nào.</td></tr>
+                }
+                else
+                {
+                    @foreach (var o in Model.RecentOrders)
                     {
+                        var stClass = o.Status switch
+                        {
+                            OrderStatus.Delivered => "bg-success-subtle text-success",
+                            OrderStatus.Delivering => "bg-primary-subtle text-primary",
+                            OrderStatus.Cancelled => "bg-danger-subtle text-danger",
+                            OrderStatus.Preparing => "bg-warning-subtle text-warning-emphasis",
+                            _ => "bg-light text-dark border"
+                        };
                         <tr>
-                            <td class="ps-3 ps-md-4 fw-semibold text-nowrap">@o.OrderCode</td>
-                            <td>@(o.Customer?.FullName ?? "-")</td>
-                            <td>@(o.Restaurant?.Name ?? "-")</td>
-                            <td class="text-end fw-semibold text-nowrap">@o.TotalAmount.ToString("N0") đ</td>
-                            <td><span class="badge bg-light text-dark border">@o.Status.GetDisplayName()</span></td>
-                            <td class="text-end pe-3 pe-md-4">
+                            <td class="ps-4 fw-bold text-nowrap">
+                                @o.OrderCode
+                                <div class="text-muted fw-normal" style="font-size:0.72rem;">@o.CreatedAt.ToLocalTime().ToString("dd/MM HH:mm")</div>
+                            </td>
+                            <td class="small">@(o.Customer?.FullName ?? "-")</td>
+                            <td class="small fw-semibold">@(o.Restaurant?.Name ?? "-")</td>
+                            <td class="small text-muted">@(o.Driver?.User?.FullName ?? "Chưa nhận")</td>
+                            <td class="small">
+                                <span class="badge rounded-pill @(o.PaymentStatus == PaymentStatus.Paid ? "bg-success-subtle text-success" : "bg-light text-muted border")">
+                                    @o.PaymentStatus.GetDisplayName()
+                                </span>
+                            </td>
+                            <td class="text-end fw-bold text-brand text-nowrap tabular-nums">@o.TotalAmount.ToString("N0") đ</td>
+                            <td><span class="badge rounded-pill @stClass px-2 py-1">@o.Status.GetDisplayName()</span></td>
+                            <td class="text-end pe-4">
                                 <a asp-action="OrderDetails" asp-route-id="@o.Id"
                                    class="btn btn-sm btn-outline-primary fo-act-btn"
                                    title="Xem chi tiết đơn" aria-label="Xem chi tiết đơn @o.OrderCode">
@@ -127,22 +413,24 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         (function () {
-            const labels = @Html.Raw(ViewData["MonthLabels"] ?? "[]");
-            const counts = @Html.Raw(ViewData["MonthlyOrderCounts"] ?? "[]");
-            const revenues = @Html.Raw(ViewData["MonthlyRevenues"] ?? "[]");
+            const labels = @Html.Raw(monthLabelsJson);
+            const counts = @Html.Raw(monthlyCountsJson);
+            const revenues = @Html.Raw(monthlyRevenuesJson);
+            const stLabels = @Html.Raw(statusLabelsJson);
+            const stCounts = @Html.Raw(statusCountsJson);
+            const stColors = @Html.Raw(statusColorsJson);
 
-            // 1. Biểu đồ Doanh thu (đổi sang Line Chart và phóng to, 12 tháng)
+            // 1. Revenue Area Line Chart (12 months)
             const revCanvas = document.getElementById('adminRevenueChart');
             if (revCanvas) {
                 const ctx = revCanvas.getContext('2d');
-                const grad = ctx.createLinearGradient(0, 0, 0, 320);
+                const grad = ctx.createLinearGradient(0, 0, 0, 300);
                 grad.addColorStop(0, 'rgba(232, 40, 26, 0.28)');
-                grad.addColorStop(1, 'rgba(232, 40, 26, 0.02)');
-
+                grad.addColorStop(1, 'rgba(246, 166, 35, 0.02)');
                 new Chart(revCanvas, {
                     type: 'line',
                     data: {
-                        labels: labels,
+                        labels,
                         datasets: [{
                             label: 'Doanh thu (đ)',
                             data: revenues,
@@ -150,31 +438,66 @@
                             backgroundColor: grad,
                             borderWidth: 3,
                             fill: true,
-                            tension: 0.35,
+                            tension: 0.36,
                             pointBackgroundColor: '#f6a623',
                             pointBorderColor: '#e8281a',
                             pointBorderWidth: 2,
-                            pointRadius: 5,
+                            pointRadius: 4.5,
                             pointHoverRadius: 7
                         }]
                     },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
-                        animation: { duration: 900, easing: 'easeOutQuart' },
                         plugins: {
                             legend: { display: false },
                             tooltip: {
                                 callbacks: {
-                                    label: (item) => `Doanh thu: ${Number(item.raw || 0).toLocaleString('vi-VN')} đ`
+                                    label: item => `Doanh thu: ${Number(item.raw || 0).toLocaleString('vi-VN')} đ`
                                 }
                             }
                         },
                         scales: {
                             y: {
                                 beginAtZero: true,
-                                ticks: {
-                                    callback: (val) => Number(val).toLocaleString('vi-VN') + ' đ'
+                                grid: { color: 'rgba(160,114,72,0.1)' },
+                                ticks: { callback: val => Number(val).toLocaleString('vi-VN') + ' đ' }
+                            },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+
+            // 2. Order Status Breakdown Doughnut
+            const stCanvas = document.getElementById('adminStatusChart');
+            if (stCanvas) {
+                const totalSt = stCounts.reduce((a, b) => a + b, 0);
+                new Chart(stCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: stLabels,
+                        datasets: [{
+                            data: stCounts,
+                            backgroundColor: stColors,
+                            borderColor: '#ffffff',
+                            borderWidth: 2,
+                            hoverOffset: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 11, padding: 10, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: item => {
+                                        const v = Number(item.raw || 0);
+                                        const pct = totalSt > 0 ? ((v / totalSt) * 100).toFixed(1) : '0.0';
+                                        return `${item.label}: ${v} đơn (${pct}%)`;
+                                    }
                                 }
                             }
                         }
@@ -182,59 +505,32 @@
                 });
             }
 
-            // 2. Biểu đồ Số lượng đơn hàng (đổi sang Biểu đồ tròn - 12 tháng)
-            const ordCanvas = document.getElementById('adminOrdersChart');
-            const ordEmpty = document.getElementById('adminOrdersEmpty');
-            if (ordCanvas) {
-                const totalOrders = counts.reduce((sum, n) => sum + (Number(n) || 0), 0);
-                if (totalOrders === 0) {
-                    ordCanvas.classList.add('d-none');
-                    ordEmpty?.classList.remove('d-none');
-                } else {
-                    const pieColors = [
-                        '#e8281a', '#f6a623', '#2d6a4f', '#2563eb',
-                        '#7c3aed', '#db2777', '#0891b2', '#ea580c',
-                        '#65a30d', '#4f46e5', '#d97706', '#0d9488'
-                    ];
-                    new Chart(ordCanvas, {
-                        type: 'pie',
-                        data: {
-                            labels: labels,
-                            datasets: [{
-                                label: 'Số đơn hàng',
-                                data: counts,
-                                backgroundColor: pieColors,
-                                borderColor: '#ffffff',
-                                borderWidth: 2,
-                                hoverOffset: 8
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            animation: { duration: 900, easing: 'easeOutQuart' },
-                            plugins: {
-                                legend: {
-                                    position: 'bottom',
-                                    labels: {
-                                        boxWidth: 11,
-                                        padding: 10,
-                                        font: { size: 11 }
-                                    }
-                                },
-                                tooltip: {
-                                    callbacks: {
-                                        label: (item) => {
-                                            const val = Number(item.raw) || 0;
-                                            const pct = totalOrders > 0 ? ((val / totalOrders) * 100).toFixed(1) : '0.0';
-                                            return `${item.label}: ${val} đơn (${pct}%)`;
-                                        }
-                                    }
-                                }
-                            }
+            // 3. Monthly Order Volume Bar Chart
+            const barCanvas = document.getElementById('adminOrdersBarChart');
+            if (barCanvas) {
+                new Chart(barCanvas, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Số đơn hàng',
+                            data: counts,
+                            backgroundColor: 'rgba(246, 166, 35, 0.82)',
+                            hoverBackgroundColor: '#e8281a',
+                            borderRadius: 8,
+                            maxBarThickness: 28
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(160,114,72,0.1)' } },
+                            x: { grid: { display: false } }
                         }
-                    });
-                }
+                    }
+                });
             }
         })();
     </script>

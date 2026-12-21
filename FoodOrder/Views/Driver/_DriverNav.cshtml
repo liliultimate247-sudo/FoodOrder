@@ -62,12 +62,3 @@ else
         <a class="nav-link @Active("Profile")" asp-action="Profile"><i class="fas fa-id-card"></i>Hồ sơ tài xế</a>
     </nav>
 }
-
-@if (TempData["Success"] is string ok)
-{
-    <div class="alert alert-success alert-dismissible fade show rounded-4" role="alert">@ok<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>
-}
-@if (TempData["Error"] is string err)
-{
-    <div class="alert alert-danger alert-dismissible fade show rounded-4" role="alert">@err<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>
-}

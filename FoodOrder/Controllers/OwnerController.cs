@@ -1,5 +1,6 @@
 using System.Globalization;
 using FoodOrder.Data;
+using FoodOrder.Hubs;
 using FoodOrder.Infrastructure;
 using FoodOrder.Models.Entities;
 using FoodOrder.Models.Enums;
@@ -9,6 +10,7 @@ using FoodOrder.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace FoodOrder.Controllers
@@ -25,19 +27,31 @@ namespace FoodOrder.Controllers
         private readonly IWebHostEnvironment _env;
         private readonly IMenuItemApprovalService _menuApprovalService;
         private readonly IRestaurantCertificationService _certificationService;
+        private readonly IHubContext<OrderTrackingHub> _hubContext;
+        private readonly IDriverDispatchService _dispatchService;
+        private readonly IEmailNotificationService _emailService;
+        private readonly IReportExportService _reportExportService;
 
         public OwnerController(
             ApplicationDbContext context,
             UserManager<ApplicationUser> userManager,
             IWebHostEnvironment env,
             IMenuItemApprovalService menuApprovalService,
-            IRestaurantCertificationService certificationService)
+            IRestaurantCertificationService certificationService,
+            IHubContext<OrderTrackingHub> hubContext,
+            IDriverDispatchService dispatchService,
+            IEmailNotificationService emailService,
+            IReportExportService reportExportService)
         {
             _context = context;
             _userManager = userManager;
             _env = env;
             _menuApprovalService = menuApprovalService;
             _certificationService = certificationService;
+            _hubContext = hubContext;
+            _dispatchService = dispatchService;
+            _emailService = emailService;
+            _reportExportService = reportExportService;
         }
 
         // Mỗi chủ quán quản lý 1 quán (quán tạo đầu tiên)
@@ -75,8 +89,35 @@ namespace FoodOrder.Controllers
                 return RedirectToAction(nameof(Profile));
             }
 
-            var todayStartUtc = DateTime.Today.ToUniversalTime();
+            var todayLocal = DateTime.Today;
+            var todayStartUtc = DateTime.SpecifyKind(todayLocal, DateTimeKind.Local).ToUniversalTime();
+            var yesterdayStartUtc = DateTime.SpecifyKind(todayLocal.AddDays(-1), DateTimeKind.Local).ToUniversalTime();
+            var monthStartUtc = DateTime.SpecifyKind(new DateTime(todayLocal.Year, todayLocal.Month, 1), DateTimeKind.Local).ToUniversalTime();
+
             var orders = _context.Orders.AsNoTracking().Where(o => o.RestaurantId == restaurant.Id);
+            var menuItems = _context.MenuItems.AsNoTracking().Where(m => m.RestaurantId == restaurant.Id && !m.IsDeleted);
+
+            var totalAllTime = await orders.CountAsync();
+            var deliveredAllTime = await orders.CountAsync(o => o.Status == OrderStatus.Delivered);
+            var cancelledAllTime = await orders.CountAsync(o => o.Status == OrderStatus.Cancelled);
+            var revenueAllTime = await orders
+                .Where(o => o.Status == OrderStatus.Delivered)
+                .SumAsync(o => (decimal?)o.SubTotal) ?? 0m;
+
+            var latestCert = await _context.RestaurantCertifications.AsNoTracking()
+                .Where(c => c.RestaurantId == restaurant.Id)
+                .OrderByDescending(c => c.CreatedAt)
+                .FirstOrDefaultAsync();
+
+            var alertItems = await menuItems
+                .Include(m => m.Category)
+                .Where(m => !m.IsAvailable || m.ApprovalStatus != FoodApprovalStatus.Approved)
+                .OrderBy(m => m.ApprovalStatus == FoodApprovalStatus.Rejected ? 0 : m.ApprovalStatus == FoodApprovalStatus.Pending ? 1 : 2)
+                .ThenBy(m => m.Name)
+                .Take(6)
+                .ToListAsync();
+
+            var initialCharts = await BuildDashboardStatsAsync(restaurant.Id, "6m");
 
             var vm = new OwnerDashboardViewModel
             {
@@ -87,8 +128,26 @@ namespace FoodOrder.Controllers
                 RevenueToday = await orders
                     .Where(o => o.Status == OrderStatus.Delivered && o.CreatedAt >= todayStartUtc)
                     .SumAsync(o => (decimal?)o.SubTotal) ?? 0m,
-                MenuItemCount = await _context.MenuItems.CountAsync(m => m.RestaurantId == restaurant.Id),
-                SoldOutCount = await _context.MenuItems.CountAsync(m => m.RestaurantId == restaurant.Id && !m.IsAvailable),
+                RevenueYesterday = await orders
+                    .Where(o => o.Status == OrderStatus.Delivered && o.CreatedAt >= yesterdayStartUtc && o.CreatedAt < todayStartUtc)
+                    .SumAsync(o => (decimal?)o.SubTotal) ?? 0m,
+                RevenueThisMonth = await orders
+                    .Where(o => o.Status == OrderStatus.Delivered && o.CreatedAt >= monthStartUtc)
+                    .SumAsync(o => (decimal?)o.SubTotal) ?? 0m,
+                TotalOrdersAllTime = totalAllTime,
+                DeliveredAllTimeCount = deliveredAllTime,
+                CancelledAllTimeCount = cancelledAllTime,
+                AverageOrderValue = deliveredAllTime > 0 ? Math.Round(revenueAllTime / deliveredAllTime, 0) : 0m,
+                CompletionRate = totalAllTime > 0 ? Math.Round((double)deliveredAllTime / totalAllTime * 100.0, 1) : 0.0,
+                CategoryCount = await _context.Categories.AsNoTracking().CountAsync(c => c.RestaurantId == restaurant.Id),
+                MenuItemCount = await menuItems.CountAsync(),
+                ApprovedMenuCount = await menuItems.CountAsync(m => m.ApprovalStatus == FoodApprovalStatus.Approved),
+                PendingMenuCount = await menuItems.CountAsync(m => m.ApprovalStatus == FoodApprovalStatus.Pending),
+                RejectedMenuCount = await menuItems.CountAsync(m => m.ApprovalStatus == FoodApprovalStatus.Rejected),
+                SoldOutCount = await menuItems.CountAsync(m => !m.IsAvailable),
+                LatestCertification = latestCert,
+                AlertMenuItems = alertItems,
+                InitialCharts = initialCharts,
                 NewOrders = await OrderCardQuery(restaurant.Id)
                     .Where(o => o.Status == OrderStatus.Placed)
                     .OrderBy(o => o.CreatedAt)
@@ -101,37 +160,213 @@ namespace FoodOrder.Controllers
                     .ToListAsync()
             };
 
-            // Thống kê 6 tháng gần nhất cho biểu đồ Chủ quán
-            var nowUtc = DateTime.UtcNow;
-            var sixMonthsAgo = new DateTime(nowUtc.Year, nowUtc.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-5);
-            var monthlyRaw = await orders
-                .Where(o => o.CreatedAt >= sixMonthsAgo)
-                .GroupBy(o => new { o.CreatedAt.Year, o.CreatedAt.Month })
-                .Select(g => new
+            return View(vm);
+        }
+
+        // GET /Owner/DashboardStats?range=7d|30d|6m|12m
+        [HttpGet]
+        public async Task<IActionResult> DashboardStats(string range = "6m")
+        {
+            var restaurant = await GetMyRestaurantAsync();
+            if (restaurant == null)
+            {
+                return NotFound();
+            }
+
+            var payload = await BuildDashboardStatsAsync(restaurant.Id, range);
+            return Json(payload);
+        }
+
+        private async Task<OwnerDashboardChartPayload> BuildDashboardStatsAsync(int restaurantId, string? range)
+        {
+            var normalized = (range ?? "6m").ToLowerInvariant() switch
+            {
+                "7d" => "7d",
+                "30d" => "30d",
+                "12m" => "12m",
+                _ => "6m"
+            };
+
+            var todayLocal = DateTime.Today;
+            DateTime startLocal;
+            string rangeLabel;
+
+            switch (normalized)
+            {
+                case "7d":
+                    startLocal = todayLocal.AddDays(-6);
+                    rangeLabel = "7 ngày gần nhất";
+                    break;
+                case "30d":
+                    startLocal = todayLocal.AddDays(-29);
+                    rangeLabel = "30 ngày gần nhất";
+                    break;
+                case "12m":
+                    startLocal = new DateTime(todayLocal.Year, todayLocal.Month, 1).AddMonths(-11);
+                    rangeLabel = "12 tháng gần nhất";
+                    break;
+                default:
+                    startLocal = new DateTime(todayLocal.Year, todayLocal.Month, 1).AddMonths(-5);
+                    rangeLabel = "6 tháng gần nhất";
+                    break;
+            }
+
+            var startUtc = DateTime.SpecifyKind(startLocal, DateTimeKind.Local).ToUniversalTime();
+
+            var periodOrders = await _context.Orders.AsNoTracking()
+                .Where(o => o.RestaurantId == restaurantId && o.CreatedAt >= startUtc)
+                .Select(o => new
                 {
-                    g.Key.Year,
-                    g.Key.Month,
-                    Count = g.Count(),
-                    Revenue = g.Where(x => x.Status == OrderStatus.Delivered).Sum(x => (decimal?)x.SubTotal) ?? 0m
+                    o.Id,
+                    o.Status,
+                    o.SubTotal,
+                    o.CreatedAt
                 })
                 .ToListAsync();
 
-            var labels = new List<string>();
-            var counts = new List<int>();
-            var revenues = new List<decimal>();
-            for (int i = 0; i < 6; i++)
-            {
-                var m = sixMonthsAgo.AddMonths(i);
-                labels.Add($"T{m.Month}/{m.Year}");
-                var found = monthlyRaw.FirstOrDefault(x => x.Year == m.Year && x.Month == m.Month);
-                counts.Add(found?.Count ?? 0);
-                revenues.Add(found?.Revenue ?? 0m);
-            }
-            ViewData["MonthLabels"] = System.Text.Json.JsonSerializer.Serialize(labels);
-            ViewData["MonthlyOrderCounts"] = System.Text.Json.JsonSerializer.Serialize(counts);
-            ViewData["MonthlyRevenues"] = System.Text.Json.JsonSerializer.Serialize(revenues);
+            var localOrders = periodOrders
+                .Select(o => new
+                {
+                    o.Id,
+                    o.Status,
+                    o.SubTotal,
+                    LocalTime = o.CreatedAt.ToLocalTime()
+                })
+                .ToList();
 
-            return View(vm);
+            var series = new List<ChartPeriodBucket>();
+            if (normalized is "7d" or "30d")
+            {
+                var days = normalized == "7d" ? 7 : 30;
+                for (var i = 0; i < days; i++)
+                {
+                    var d = startLocal.AddDays(i);
+                    var dayOrders = localOrders.Where(o => o.LocalTime.Date == d.Date).ToList();
+                    var delivered = dayOrders.Where(o => o.Status == OrderStatus.Delivered).ToList();
+                    var cancelled = dayOrders.Count(o => o.Status == OrderStatus.Cancelled);
+                    var rev = delivered.Sum(o => o.SubTotal);
+                    series.Add(new ChartPeriodBucket
+                    {
+                        Label = d.ToString("dd/MM"),
+                        FromDate = d.ToString("yyyy-MM-dd"),
+                        ToDate = d.ToString("yyyy-MM-dd"),
+                        Revenue = rev,
+                        OrderCount = dayOrders.Count,
+                        DeliveredCount = delivered.Count,
+                        CancelledCount = cancelled,
+                        AvgOrderValue = delivered.Count > 0 ? Math.Round(rev / delivered.Count, 0) : 0m
+                    });
+                }
+            }
+            else
+            {
+                var months = normalized == "12m" ? 12 : 6;
+                for (var i = 0; i < months; i++)
+                {
+                    var mStart = startLocal.AddMonths(i);
+                    var mEnd = mStart.AddMonths(1).AddDays(-1);
+                    var monthOrders = localOrders.Where(o => o.LocalTime.Year == mStart.Year && o.LocalTime.Month == mStart.Month).ToList();
+                    var delivered = monthOrders.Where(o => o.Status == OrderStatus.Delivered).ToList();
+                    var cancelled = monthOrders.Count(o => o.Status == OrderStatus.Cancelled);
+                    var rev = delivered.Sum(o => o.SubTotal);
+                    series.Add(new ChartPeriodBucket
+                    {
+                        Label = $"T{mStart.Month}/{mStart.Year}",
+                        FromDate = mStart.ToString("yyyy-MM-dd"),
+                        ToDate = mEnd.ToString("yyyy-MM-dd"),
+                        Revenue = rev,
+                        OrderCount = monthOrders.Count,
+                        DeliveredCount = delivered.Count,
+                        CancelledCount = cancelled,
+                        AvgOrderValue = delivered.Count > 0 ? Math.Round(rev / delivered.Count, 0) : 0m
+                    });
+                }
+            }
+
+            var statusMeta = new (OrderStatus Status, string Color)[]
+            {
+                (OrderStatus.Placed, "#f59e0b"),
+                (OrderStatus.Accepted, "#3b82f6"),
+                (OrderStatus.Preparing, "#ea580c"),
+                (OrderStatus.Delivering, "#8b5cf6"),
+                (OrderStatus.Delivered, "#16a34a"),
+                (OrderStatus.Cancelled, "#dc2626")
+            };
+
+            var statusBreakdown = statusMeta.Select(s => new StatusBreakdownItem
+            {
+                StatusKey = s.Status.ToString(),
+                StatusValue = (int)s.Status,
+                Label = s.Status.GetDisplayName(),
+                Count = localOrders.Count(o => o.Status == s.Status),
+                Color = s.Color
+            }).ToList();
+
+            var topDishes = await _context.OrderItems.AsNoTracking()
+                .Where(oi => oi.Order.RestaurantId == restaurantId
+                          && oi.Order.CreatedAt >= startUtc
+                          && oi.Order.Status != OrderStatus.Cancelled)
+                .GroupBy(oi => new { oi.MenuItemId, oi.MenuItem.Name, CategoryName = oi.MenuItem.Category.Name })
+                .Select(g => new TopDishMetric
+                {
+                    MenuItemId = g.Key.MenuItemId,
+                    Name = g.Key.Name,
+                    CategoryName = g.Key.CategoryName,
+                    QuantitySold = g.Sum(x => x.Quantity),
+                    Revenue = g.Sum(x => x.UnitPrice * x.Quantity)
+                })
+                .OrderByDescending(x => x.Revenue)
+                .ThenByDescending(x => x.QuantitySold)
+                .Take(6)
+                .ToListAsync();
+
+            var slotRanges = new (int Start, int End, string Label)[]
+            {
+                (6, 9, "06h–09h"),
+                (9, 11, "09h–11h"),
+                (11, 14, "11h–14h"),
+                (14, 17, "14h–17h"),
+                (17, 20, "17h–20h"),
+                (20, 23, "20h–23h"),
+                (23, 6, "23h–06h")
+            };
+
+            var peakHours = slotRanges.Select(slot =>
+            {
+                var matching = localOrders.Where(o =>
+                    slot.Start < slot.End
+                        ? o.LocalTime.Hour >= slot.Start && o.LocalTime.Hour < slot.End
+                        : o.LocalTime.Hour >= slot.Start || o.LocalTime.Hour < slot.End).ToList();
+                return new PeakHourBucket
+                {
+                    Label = slot.Label,
+                    HourStart = slot.Start,
+                    OrderCount = matching.Count,
+                    Revenue = matching.Where(o => o.Status == OrderStatus.Delivered).Sum(o => o.SubTotal)
+                };
+            }).ToList();
+
+            var busiestSlot = peakHours.OrderByDescending(p => p.OrderCount).ThenByDescending(p => p.Revenue).FirstOrDefault();
+            var periodDeliveredCount = localOrders.Count(o => o.Status == OrderStatus.Delivered);
+            var periodCancelledCount = localOrders.Count(o => o.Status == OrderStatus.Cancelled);
+            var periodRevenue = localOrders.Where(o => o.Status == OrderStatus.Delivered).Sum(o => o.SubTotal);
+
+            return new OwnerDashboardChartPayload
+            {
+                Range = normalized,
+                RangeLabel = rangeLabel,
+                PeriodRevenue = periodRevenue,
+                PeriodOrders = localOrders.Count,
+                PeriodDelivered = periodDeliveredCount,
+                PeriodCancelled = periodCancelledCount,
+                PeriodAvgOrderValue = periodDeliveredCount > 0 ? Math.Round(periodRevenue / periodDeliveredCount, 0) : 0m,
+                PeriodCompletionRate = localOrders.Count > 0 ? Math.Round((double)periodDeliveredCount / localOrders.Count * 100.0, 1) : 0.0,
+                PeakHourLabel = busiestSlot != null && busiestSlot.OrderCount > 0 ? $"{busiestSlot.Label} ({busiestSlot.OrderCount} đơn)" : "Chưa có đơn trong kỳ",
+                Series = series,
+                StatusBreakdown = statusBreakdown,
+                TopDishes = topDishes,
+                PeakHours = peakHours
+            };
         }
 
         private IActionResult? EnsureNotSuspended(Restaurant restaurant)
@@ -292,6 +527,10 @@ namespace FoodOrder.Controllers
             {
                 return RedirectToRegister();
             }
+            if (EnsureNotSuspended(restaurant) is { } blocked)
+            {
+                return blocked;
+            }
 
             var name = input.Name?.Trim() ?? string.Empty;
             if (ModelState.IsValid && await _context.Categories.AnyAsync(c => c.RestaurantId == restaurant.Id && c.Name == name))
@@ -349,6 +588,10 @@ namespace FoodOrder.Controllers
             {
                 return RedirectToRegister();
             }
+            if (EnsureNotSuspended(restaurant) is { } blocked)
+            {
+                return blocked;
+            }
 
             var category = await _context.Categories
                 .FirstOrDefaultAsync(c => c.Id == id && c.RestaurantId == restaurant.Id);
@@ -385,6 +628,10 @@ namespace FoodOrder.Controllers
             {
                 return RedirectToRegister();
             }
+            if (EnsureNotSuspended(restaurant) is { } blocked)
+            {
+                return blocked;
+            }
 
             var category = await _context.Categories
                 .Include(c => c.MenuItems)
@@ -419,9 +666,8 @@ namespace FoodOrder.Controllers
                 return RedirectToRegister();
             }
 
-            var query = _context.MenuItems.AsNoTracking()
-                .Include(m => m.Category)
-                .Where(m => m.RestaurantId == restaurant.Id);
+            var baseMenu = _context.MenuItems.AsNoTracking().Where(m => m.RestaurantId == restaurant.Id && !m.IsDeleted);
+            var query = baseMenu.Include(m => m.Category).Include(m => m.Options).AsQueryable();
 
             if (categoryId.HasValue)
             {
@@ -446,7 +692,11 @@ namespace FoodOrder.Controllers
                 Items = await query
                     .OrderBy(m => m.Category.DisplayOrder).ThenBy(m => m.Category.Name).ThenBy(m => m.Name)
                     .ToListAsync(),
-                TotalItems = await _context.MenuItems.CountAsync(m => m.RestaurantId == restaurant.Id)
+                TotalItems = await baseMenu.CountAsync(),
+                AvailableCount = await baseMenu.CountAsync(m => m.IsAvailable),
+                SoldOutCount = await baseMenu.CountAsync(m => !m.IsAvailable),
+                PendingApprovalCount = await baseMenu.CountAsync(m => m.ApprovalStatus == FoodApprovalStatus.Pending),
+                RejectedCount = await baseMenu.CountAsync(m => m.ApprovalStatus == FoodApprovalStatus.Rejected)
             });
         }
 
@@ -482,6 +732,10 @@ namespace FoodOrder.Controllers
             if (restaurant == null)
             {
                 return RedirectToRegister();
+            }
+            if (EnsureNotSuspended(restaurant) is { } blocked)
+            {
+                return blocked;
             }
 
             await ValidateItemInputAsync(input, restaurant.Id);
@@ -522,7 +776,8 @@ namespace FoodOrder.Controllers
             }
 
             var item = await _context.MenuItems.AsNoTracking()
-                .FirstOrDefaultAsync(m => m.Id == id && m.RestaurantId == restaurant.Id);
+                .Include(m => m.Options.OrderBy(o => o.Id))
+                .FirstOrDefaultAsync(m => m.Id == id && m.RestaurantId == restaurant.Id && !m.IsDeleted);
             if (item == null)
             {
                 return NotFound();
@@ -531,6 +786,8 @@ namespace FoodOrder.Controllers
             return View("ItemForm", new OwnerMenuItemFormViewModel
             {
                 Categories = await LoadCategoriesAsync(restaurant.Id),
+                Options = item.Options.ToList(),
+                CurrentApprovalStatus = item.ApprovalStatus,
                 Input = new MenuItemInput
                 {
                     Id = item.Id,
@@ -554,9 +811,15 @@ namespace FoodOrder.Controllers
             {
                 return RedirectToRegister();
             }
+            if (EnsureNotSuspended(restaurant) is { } blocked)
+            {
+                return blocked;
+            }
 
-            var item = await _context.MenuItems.FirstOrDefaultAsync(m => m.Id == id && m.RestaurantId == restaurant.Id);
-            if (item == null)
+            var existing = await _context.MenuItems.AsNoTracking()
+                .Include(m => m.Options.OrderBy(o => o.Id))
+                .FirstOrDefaultAsync(m => m.Id == id && m.RestaurantId == restaurant.Id && !m.IsDeleted);
+            if (existing == null)
             {
                 return NotFound();
             }
@@ -565,20 +828,131 @@ namespace FoodOrder.Controllers
             if (!ModelState.IsValid)
             {
                 input.Id = id;
-                input.CurrentImageUrl = item.ImageUrl;
-                return View("ItemForm", new OwnerMenuItemFormViewModel { Input = input, Categories = await LoadCategoriesAsync(restaurant.Id) });
+                input.CurrentImageUrl = existing.ImageUrl;
+                return View("ItemForm", new OwnerMenuItemFormViewModel
+                {
+                    Input = input,
+                    Categories = await LoadCategoriesAsync(restaurant.Id),
+                    Options = existing.Options.ToList(),
+                    CurrentApprovalStatus = existing.ApprovalStatus
+                });
             }
 
-            item.Name = input.Name.Trim();
-            item.CategoryId = input.CategoryId!.Value;
-            item.Price = input.Price!.Value;
-            item.Description = input.Description?.Trim();
-            item.IsAvailable = input.IsAvailable;
-            item.ImageUrl = await ResolveImageAsync(input.ImageFile, input.ImageUrl, item.ImageUrl, "menu");
+            var wasNotPending = existing.ApprovalStatus != FoodApprovalStatus.Pending;
+            var resolvedImage = await ResolveImageAsync(input.ImageFile, input.ImageUrl, existing.ImageUrl, "menu");
+            var ownerId = _userManager.GetUserId(User)!;
+
+            var updateResult = await _menuApprovalService.OwnerUpdateMenuItemAsync(
+                id,
+                ownerId,
+                new UpdateMenuItemRequest(
+                    input.CategoryId!.Value,
+                    input.Name,
+                    input.Description,
+                    input.Price!.Value,
+                    resolvedImage,
+                    input.IsAvailable));
+
+            if (!updateResult.Success)
+            {
+                ModelState.AddModelError(string.Empty, updateResult.ErrorMessage ?? "Không thể cập nhật món ăn.");
+                input.Id = id;
+                input.CurrentImageUrl = existing.ImageUrl;
+                return View("ItemForm", new OwnerMenuItemFormViewModel
+                {
+                    Input = input,
+                    Categories = await LoadCategoriesAsync(restaurant.Id),
+                    Options = existing.Options.ToList(),
+                    CurrentApprovalStatus = existing.ApprovalStatus
+                });
+            }
+
+            TempData["Message"] = wasNotPending
+                ? $"Đã cập nhật món \"{updateResult.Data!.Name}\". Món đã được chuyển về trạng thái Chờ Admin duyệt lại."
+                : $"Đã cập nhật món \"{updateResult.Data!.Name}\".";
+            return RedirectToAction(nameof(Menu));
+        }
+
+        // POST /Owner/AddMenuOption
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddMenuOption(int menuItemId, string name, decimal additionalPrice)
+        {
+            var restaurant = await GetMyRestaurantAsync();
+            if (restaurant == null) return RedirectToRegister();
+            if (EnsureNotSuspended(restaurant) is { } blocked) return blocked;
+
+            var item = await _context.MenuItems.AsNoTracking()
+                .FirstOrDefaultAsync(m => m.Id == menuItemId && m.RestaurantId == restaurant.Id && !m.IsDeleted);
+            if (item == null) return NotFound();
+
+            var trimmed = name?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(trimmed) || trimmed.Length > 100)
+            {
+                TempData["Error"] = "Tên tùy chọn/topping không được để trống (tối đa 100 ký tự).";
+                return RedirectToAction(nameof(EditItem), new { id = menuItemId });
+            }
+            if (additionalPrice < 0 || additionalPrice > 5000000)
+            {
+                TempData["Error"] = "Phụ thu tùy chọn phải từ 0 đến 5.000.000 đ.";
+                return RedirectToAction(nameof(EditItem), new { id = menuItemId });
+            }
+
+            _context.MenuOptions.Add(new MenuOption
+            {
+                MenuItemId = menuItemId,
+                Name = trimmed,
+                AdditionalPrice = additionalPrice,
+                IsAvailable = true
+            });
             await _context.SaveChangesAsync();
 
-            TempData["Message"] = $"Đã cập nhật món \"{item.Name}\".";
-            return RedirectToAction(nameof(Menu));
+            TempData["Message"] = $"Đã thêm tùy chọn \"{trimmed}\" (+{additionalPrice:N0} đ).";
+            return RedirectToAction(nameof(EditItem), new { id = menuItemId });
+        }
+
+        // POST /Owner/ToggleMenuOption
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleMenuOption(int id, int menuItemId)
+        {
+            var restaurant = await GetMyRestaurantAsync();
+            if (restaurant == null) return RedirectToRegister();
+            if (EnsureNotSuspended(restaurant) is { } blocked) return blocked;
+
+            var opt = await _context.MenuOptions
+                .Include(o => o.MenuItem)
+                .FirstOrDefaultAsync(o => o.Id == id && o.MenuItemId == menuItemId && o.MenuItem.RestaurantId == restaurant.Id);
+            if (opt == null) return NotFound();
+
+            opt.IsAvailable = !opt.IsAvailable;
+            await _context.SaveChangesAsync();
+
+            TempData["Message"] = opt.IsAvailable
+                ? $"Tùy chọn \"{opt.Name}\" đã bật phục vụ."
+                : $"Tùy chọn \"{opt.Name}\" đã tạm ẩn.";
+            return RedirectToAction(nameof(EditItem), new { id = menuItemId });
+        }
+
+        // POST /Owner/DeleteMenuOption
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteMenuOption(int id, int menuItemId)
+        {
+            var restaurant = await GetMyRestaurantAsync();
+            if (restaurant == null) return RedirectToRegister();
+            if (EnsureNotSuspended(restaurant) is { } blocked) return blocked;
+
+            var opt = await _context.MenuOptions
+                .Include(o => o.MenuItem)
+                .FirstOrDefaultAsync(o => o.Id == id && o.MenuItemId == menuItemId && o.MenuItem.RestaurantId == restaurant.Id);
+            if (opt == null) return NotFound();
+
+            _context.MenuOptions.Remove(opt);
+            await _context.SaveChangesAsync();
+
+            TempData["Message"] = $"Đã xóa tùy chọn \"{opt.Name}\".";
+            return RedirectToAction(nameof(EditItem), new { id = menuItemId });
         }
 
         // POST /Owner/ToggleItem/5 -> bật/tắt còn món / hết món
@@ -590,6 +964,10 @@ namespace FoodOrder.Controllers
             if (restaurant == null)
             {
                 return RedirectToRegister();
+            }
+            if (EnsureNotSuspended(restaurant) is { } blocked)
+            {
+                return blocked;
             }
 
             var item = await _context.MenuItems.FirstOrDefaultAsync(m => m.Id == id && m.RestaurantId == restaurant.Id);
@@ -614,6 +992,10 @@ namespace FoodOrder.Controllers
             if (restaurant == null)
             {
                 return RedirectToRegister();
+            }
+            if (EnsureNotSuspended(restaurant) is { } blocked)
+            {
+                return blocked;
             }
 
             var item = await _context.MenuItems.FirstOrDefaultAsync(m => m.Id == id && m.RestaurantId == restaurant.Id);
@@ -716,9 +1098,21 @@ namespace FoodOrder.Controllers
         // POST /Owner/Prepare/5 : Accepted -> Preparing
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public Task<IActionResult> Prepare(int id, string? returnUrl) =>
-            ChangeStatusAsync(id, new[] { OrderStatus.Accepted }, OrderStatus.Preparing, returnUrl,
+        public async Task<IActionResult> Prepare(int id, string? returnUrl)
+        {
+            var restaurant = await GetMyRestaurantAsync(tracking: false);
+            if (restaurant == null)
+            {
+                return RedirectToRegister();
+            }
+            if (EnsureNotSuspended(restaurant) is { } blocked)
+            {
+                return blocked;
+            }
+
+            return await ChangeStatusAsync(id, new[] { OrderStatus.Accepted }, OrderStatus.Preparing, returnUrl,
                 "Đơn {0} đang được chuẩn bị.", "Đơn hàng đang được chuẩn bị", "Quán {1} đang chuẩn bị đơn {0} của bạn.");
+        }
 
         // POST /Owner/Reject/5 : Placed/Accepted -> Cancelled (từ chối)
         [HttpPost]
@@ -737,6 +1131,7 @@ namespace FoodOrder.Controllers
             }
 
             var order = await _context.Orders.AsNoTracking()
+                .Include(o => o.Customer)
                 .Include(o => o.Driver)
                 .FirstOrDefaultAsync(o => o.Id == id && o.RestaurantId == restaurant.Id);
             if (order == null)
@@ -747,6 +1142,15 @@ namespace FoodOrder.Controllers
             if (!allowedFrom.Contains(order.Status))
             {
                 TempData["Error"] = $"Không thể cập nhật: đơn {order.OrderCode} đang ở trạng thái \"{order.Status.GetDisplayName()}\".";
+                return RedirectBack(returnUrl, nameof(OrderDetails), new { id });
+            }
+
+            // Chặn quán nhận/chuẩn bị đơn thanh toán Online chưa thanh toán
+            if (to != OrderStatus.Cancelled
+                && order.PaymentMethod == PaymentMethod.OnlineSandbox
+                && order.PaymentStatus != PaymentStatus.Paid)
+            {
+                TempData["Error"] = $"Đơn {order.OrderCode} thanh toán online chưa hoàn tất thanh toán nên quán chưa thể nhận hoặc chuẩn bị.";
                 return RedirectBack(returnUrl, nameof(OrderDetails), new { id });
             }
 
@@ -777,11 +1181,12 @@ namespace FoodOrder.Controllers
                 return RedirectBack(returnUrl, nameof(OrderDetails), new { id });
             }
 
+            var customerMessage = string.Format(notifyFormat, order.OrderCode, restaurant.Name);
             _context.Notifications.Add(new Notification
             {
                 UserId = order.CustomerId,
                 Title = notifyTitle,
-                Message = string.Format(notifyFormat, order.OrderCode, restaurant.Name)
+                Message = customerMessage
             });
             if (to == OrderStatus.Cancelled && order.Driver != null)
             {
@@ -794,7 +1199,49 @@ namespace FoodOrder.Controllers
             }
             await _context.SaveChangesAsync();
 
+            // Realtime SignalR + Email thông báo cho khách hàng
+            await _hubContext.Clients.Group($"user-{order.CustomerId}")
+                .SendAsync("NotificationReceived", new { title = notifyTitle, message = customerMessage });
+            await _hubContext.Clients.Group($"order-{order.Id}")
+                .SendAsync("OrderStatusChanged", new { orderId = order.Id, status = to.ToString(), statusLabel = to.GetDisplayName() });
+            await _hubContext.Clients.Group($"user-{order.CustomerId}")
+                .SendAsync("OrderStatusChanged", new { orderId = order.Id, status = to.ToString(), statusLabel = to.GetDisplayName() });
+
+            if (to == OrderStatus.Cancelled && order.Driver != null)
+            {
+                await _hubContext.Clients.Group($"user-{order.Driver.UserId}")
+                    .SendAsync("NotificationReceived", new
+                    {
+                        title = "Đơn hàng đã bị quán hủy",
+                        message = $"Quán {restaurant.Name} đã hủy đơn {order.OrderCode}."
+                    });
+            }
+
+            if (!string.IsNullOrWhiteSpace(order.Customer?.Email))
+            {
+                await _emailService.SendOrderStatusEmailAsync(
+                    order.Customer.Email,
+                    order.Customer.FullName ?? order.Customer.Email,
+                    order.OrderCode,
+                    restaurant.Name,
+                    to,
+                    order.TotalAmount,
+                    customerMessage);
+            }
+
+            // Khi quán bắt đầu chuẩn bị và chưa có tài xế -> tự động điều phối tài xế gần nhất
+            var dispatchedToDriver = false;
+            if (to == OrderStatus.Preparing && order.DriverId == null)
+            {
+                var offered = await _dispatchService.OfferToNearestDriverAsync(order.Id);
+                dispatchedToDriver = offered != null;
+            }
+
             var message = string.Format(successFormat, order.OrderCode);
+            if (dispatchedToDriver)
+            {
+                message += " Hệ thống đã tự động điều phối đến tài xế rảnh gần quán nhất.";
+            }
             if (to == OrderStatus.Cancelled && order.Driver != null)
             {
                 message += " Hệ thống đã thông báo hủy đơn đến tài xế đang nhận.";
@@ -844,6 +1291,8 @@ namespace FoodOrder.Controllers
             }
 
             var totalCount = await query.CountAsync();
+            var deliveredCount = await query.CountAsync(o => o.Status == OrderStatus.Delivered);
+            var cancelledCount = await query.CountAsync(o => o.Status == OrderStatus.Cancelled);
             var totalRevenue = await query.Where(o => o.Status == OrderStatus.Delivered).SumAsync(o => (decimal?)o.SubTotal) ?? 0m;
             var totalPages = (int)Math.Ceiling(totalCount / (double)HistoryPageSize);
             page = Math.Clamp(page, 1, Math.Max(1, totalPages));
@@ -855,7 +1304,10 @@ namespace FoodOrder.Controllers
                 ToDate = toDate,
                 Keyword = keyword,
                 TotalCount = totalCount,
+                DeliveredCount = deliveredCount,
+                CancelledCount = cancelledCount,
                 TotalRevenue = totalRevenue,
+                AverageOrderValue = deliveredCount > 0 ? Math.Round(totalRevenue / deliveredCount, 0) : 0m,
                 Page = page,
                 TotalPages = totalPages,
                 Orders = await query
@@ -1065,6 +1517,352 @@ namespace FoodOrder.Controllers
 
             TempData["Message"] = "Đã gửi hồ sơ chứng nhận kiểm định quán, đang chờ Admin xét duyệt.";
             return RedirectToAction(nameof(Certification));
+        }
+
+        // ================== KIỂM ĐỊNH & ĐỐI TÁC (GỘP QUÁN KIỂM ĐỊNH + QUY TRÌNH ĐỐI TÁC) ==================
+
+        // GET /Owner/PartnerHub
+        [HttpGet]
+        public async Task<IActionResult> PartnerHub()
+        {
+            var restaurant = await GetMyRestaurantAsync(tracking: false);
+            if (restaurant == null) return RedirectToRegister();
+
+            var myCert = await _context.RestaurantCertifications.AsNoTracking()
+                .Where(c => c.RestaurantId == restaurant.Id)
+                .OrderByDescending(c => c.CreatedAt)
+                .FirstOrDefaultAsync();
+
+            var verifiedCerts = await _context.RestaurantCertifications.AsNoTracking()
+                .Include(rc => rc.Restaurant)
+                .Where(rc => rc.Status == VerificationStatus.Verified
+                    && rc.Restaurant.Status == RestaurantStatus.Approved)
+                .OrderByDescending(rc => rc.ReviewedAt ?? rc.CreatedAt)
+                .ToListAsync();
+
+            var vm = new OwnerPartnerHubViewModel
+            {
+                MyRestaurant = restaurant,
+                MyCertification = myCert,
+                MyCategoryCount = await _context.Categories.AsNoTracking().CountAsync(c => c.RestaurantId == restaurant.Id),
+                MyMenuCount = await _context.MenuItems.AsNoTracking().CountAsync(m => m.RestaurantId == restaurant.Id && !m.IsDeleted),
+                VerifiedRestaurants = verifiedCerts
+            };
+
+            return View(vm);
+        }
+
+        // ================== TRANG CHỦ (XEM GIAN HÀNG TRONG PANEL QUẢN LÝ) ==================
+
+        // GET /Owner/Storefront
+        [HttpGet]
+        public async Task<IActionResult> Storefront(
+            string? searchTerm,
+            string? cuisineType,
+            string? area,
+            bool? isOpen,
+            int page = 1)
+        {
+            var myRestaurant = await GetMyRestaurantAsync(tracking: false);
+            if (myRestaurant == null) return RedirectToRegister();
+
+            if (page < 1) page = 1;
+            const int pageSize = 9;
+            var trimmedSearch = searchTerm?.Trim();
+
+            var approvedRestaurants = _context.Restaurants
+                .AsNoTracking()
+                .Where(r => r.Status == RestaurantStatus.Approved);
+
+            var availableCuisines = await approvedRestaurants
+                .Select(r => r.CuisineType)
+                .Where(c => !string.IsNullOrEmpty(c))
+                .Distinct()
+                .OrderBy(c => c)
+                .ToListAsync();
+
+            var availableAreas = await approvedRestaurants
+                .Select(r => r.Area)
+                .Where(a => !string.IsNullOrEmpty(a))
+                .Distinct()
+                .OrderBy(a => a)
+                .ToListAsync();
+
+            var restaurantQuery = approvedRestaurants;
+            if (!string.IsNullOrEmpty(trimmedSearch))
+            {
+                restaurantQuery = restaurantQuery.Where(r =>
+                    r.Name.Contains(trimmedSearch) ||
+                    r.MenuItems.Any(m => !m.IsDeleted && m.ApprovalStatus == FoodApprovalStatus.Approved && m.IsAvailable && m.Name.Contains(trimmedSearch)));
+            }
+            if (!string.IsNullOrEmpty(cuisineType))
+            {
+                restaurantQuery = restaurantQuery.Where(r => r.CuisineType == cuisineType);
+            }
+            if (!string.IsNullOrEmpty(area))
+            {
+                restaurantQuery = restaurantQuery.Where(r => r.Area == area);
+            }
+            if (isOpen.HasValue)
+            {
+                restaurantQuery = restaurantQuery.Where(r => r.IsOpen == isOpen.Value);
+            }
+
+            var totalCount = await restaurantQuery.CountAsync();
+            var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+            if (totalPages > 0 && page > totalPages) page = totalPages;
+
+            var restaurants = await restaurantQuery
+                .OrderByDescending(r => r.AverageRating)
+                .ThenBy(r => r.Name)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            var menuItems = new List<MenuItem>();
+            if (!string.IsNullOrEmpty(trimmedSearch))
+            {
+                var menuQuery = _context.MenuItems
+                    .AsNoTracking()
+                    .Include(m => m.Restaurant)
+                    .Where(m => !m.IsDeleted &&
+                                m.ApprovalStatus == FoodApprovalStatus.Approved &&
+                                m.IsAvailable &&
+                                m.Restaurant.Status == RestaurantStatus.Approved &&
+                                m.Name.Contains(trimmedSearch));
+
+                if (!string.IsNullOrEmpty(cuisineType))
+                    menuQuery = menuQuery.Where(m => m.Restaurant.CuisineType == cuisineType);
+                if (!string.IsNullOrEmpty(area))
+                    menuQuery = menuQuery.Where(m => m.Restaurant.Area == area);
+                if (isOpen.HasValue)
+                    menuQuery = menuQuery.Where(m => m.Restaurant.IsOpen == isOpen.Value);
+
+                menuItems = await menuQuery
+                    .OrderByDescending(m => m.AverageRating)
+                    .ThenBy(m => m.Name)
+                    .Take(12)
+                    .ToListAsync();
+            }
+
+            ViewData["MyRestaurant"] = myRestaurant;
+            var vm = new HomeSearchViewModel
+            {
+                SearchTerm = trimmedSearch,
+                CuisineType = cuisineType,
+                Area = area,
+                IsOpen = isOpen,
+                Restaurants = restaurants,
+                MenuItems = menuItems,
+                AvailableCuisines = availableCuisines,
+                AvailableAreas = availableAreas,
+                Page = page,
+                PageSize = pageSize,
+                TotalPages = totalPages
+            };
+
+            return View(vm);
+        }
+
+        // ================== VOUCHER CỦA QUÁN ==================
+
+        // GET /Owner/Vouchers
+        [HttpGet]
+        public async Task<IActionResult> Vouchers()
+        {
+            var restaurant = await GetMyRestaurantAsync();
+            if (restaurant == null) return RedirectToRegister();
+
+            var vouchers = await _context.Vouchers.AsNoTracking()
+                .Where(v => v.RestaurantId == restaurant.Id)
+                .OrderByDescending(v => v.IsActive)
+                .ThenByDescending(v => v.EndDate)
+                .ToListAsync();
+
+            return View(new OwnerVouchersViewModel
+            {
+                Restaurant = restaurant,
+                Vouchers = vouchers,
+                Form = new VoucherFormInput
+                {
+                    StartDate = DateTime.Today,
+                    EndDate = DateTime.Today.AddDays(30),
+                    UsageLimit = 100,
+                    MinOrderAmount = 50000m,
+                    DiscountValue = 15000m
+                }
+            });
+        }
+
+        // POST /Owner/CreateVoucher
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateVoucher([Bind(Prefix = "Form")] VoucherFormInput input)
+        {
+            var restaurant = await GetMyRestaurantAsync();
+            if (restaurant == null) return RedirectToRegister();
+            if (EnsureNotSuspended(restaurant) is { } blocked) return blocked;
+
+            var code = (input.Code ?? string.Empty).Trim().ToUpperInvariant();
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                ModelState.AddModelError("Form.Code", "Vui lòng nhập mã giảm giá.");
+            }
+            if (input.EndDate < input.StartDate)
+            {
+                ModelState.AddModelError("Form.EndDate", "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
+            }
+            if (input.DiscountType == VoucherDiscountType.Percentage && (input.DiscountValue <= 0 || input.DiscountValue > 100))
+            {
+                ModelState.AddModelError("Form.DiscountValue", "Giảm theo phần trăm phải từ 1% đến 100%.");
+            }
+            if (await _context.Vouchers.AnyAsync(v => v.Code == code))
+            {
+                ModelState.AddModelError("Form.Code", $"Mã \"{code}\" đã tồn tại trong hệ thống.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                var vouchers = await _context.Vouchers.AsNoTracking()
+                    .Where(v => v.RestaurantId == restaurant.Id)
+                    .OrderByDescending(v => v.IsActive)
+                    .ThenByDescending(v => v.EndDate)
+                    .ToListAsync();
+                return View("Vouchers", new OwnerVouchersViewModel
+                {
+                    Restaurant = restaurant,
+                    Vouchers = vouchers,
+                    Form = input
+                });
+            }
+
+            _context.Vouchers.Add(new Voucher
+            {
+                Code = code,
+                Description = input.Description?.Trim(),
+                DiscountType = input.DiscountType,
+                DiscountValue = input.DiscountValue,
+                MaxDiscountAmount = input.DiscountType == VoucherDiscountType.Percentage ? input.MaxDiscountAmount : null,
+                MinOrderAmount = input.MinOrderAmount,
+                StartDate = DateTime.SpecifyKind(input.StartDate.Date, DateTimeKind.Local).ToUniversalTime(),
+                EndDate = DateTime.SpecifyKind(input.EndDate.Date.AddDays(1).AddSeconds(-1), DateTimeKind.Local).ToUniversalTime(),
+                UsageLimit = input.UsageLimit,
+                UsedCount = 0,
+                IsActive = input.IsActive,
+                RestaurantId = restaurant.Id
+            });
+            await _context.SaveChangesAsync();
+
+            TempData["Message"] = $"Đã tạo mã giảm giá \"{code}\" cho quán.";
+            return RedirectToAction(nameof(Vouchers));
+        }
+
+        // POST /Owner/ToggleVoucher/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleVoucher(int id)
+        {
+            var restaurant = await GetMyRestaurantAsync();
+            if (restaurant == null) return RedirectToRegister();
+            if (EnsureNotSuspended(restaurant) is { } blocked) return blocked;
+
+            var voucher = await _context.Vouchers
+                .FirstOrDefaultAsync(v => v.Id == id && v.RestaurantId == restaurant.Id);
+            if (voucher == null) return NotFound();
+
+            voucher.IsActive = !voucher.IsActive;
+            await _context.SaveChangesAsync();
+
+            TempData["Message"] = voucher.IsActive
+                ? $"Đã kích hoạt mã \"{voucher.Code}\"."
+                : $"Đã tạm dừng mã \"{voucher.Code}\".";
+            return RedirectToAction(nameof(Vouchers));
+        }
+
+        // POST /Owner/DeleteVoucher/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteVoucher(int id)
+        {
+            var restaurant = await GetMyRestaurantAsync();
+            if (restaurant == null) return RedirectToRegister();
+            if (EnsureNotSuspended(restaurant) is { } blocked) return blocked;
+
+            var voucher = await _context.Vouchers
+                .FirstOrDefaultAsync(v => v.Id == id && v.RestaurantId == restaurant.Id);
+            if (voucher == null) return NotFound();
+
+            if (voucher.UsedCount > 0 || await _context.Orders.AnyAsync(o => o.VoucherId == id))
+            {
+                voucher.IsActive = false;
+                await _context.SaveChangesAsync();
+                TempData["Error"] = $"Mã \"{voucher.Code}\" đã có đơn hàng sử dụng nên không thể xóa. Đã chuyển sang tạm dừng.";
+                return RedirectToAction(nameof(Vouchers));
+            }
+
+            _context.Vouchers.Remove(voucher);
+            await _context.SaveChangesAsync();
+
+            TempData["Message"] = $"Đã xóa mã \"{voucher.Code}\".";
+            return RedirectToAction(nameof(Vouchers));
+        }
+
+        // ================== XUẤT BÁO CÁO EXCEL / PDF ==================
+
+        private async Task<List<Order>> QueryOrdersForExportAsync(int restaurantId, OrderStatus? status, DateTime? fromDate, DateTime? toDate, string? keyword)
+        {
+            var query = _context.Orders.AsNoTracking()
+                .Include(o => o.Restaurant)
+                .Include(o => o.Customer)
+                .Include(o => o.Voucher)
+                .Where(o => o.RestaurantId == restaurantId);
+
+            if (status.HasValue)
+                query = query.Where(o => o.Status == status.Value);
+            if (fromDate.HasValue)
+            {
+                var fromUtc = DateTime.SpecifyKind(fromDate.Value.Date, DateTimeKind.Local).ToUniversalTime();
+                query = query.Where(o => o.CreatedAt >= fromUtc);
+            }
+            if (toDate.HasValue)
+            {
+                var toUtc = DateTime.SpecifyKind(toDate.Value.Date.AddDays(1), DateTimeKind.Local).ToUniversalTime();
+                query = query.Where(o => o.CreatedAt < toUtc);
+            }
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                var kw = keyword.Trim();
+                query = query.Where(o => o.OrderCode.Contains(kw) || o.Customer.FullName.Contains(kw) || o.DeliveryAddress.Contains(kw));
+            }
+
+            return await query.OrderByDescending(o => o.CreatedAt).ToListAsync();
+        }
+
+        // GET /Owner/ExportExcel
+        [HttpGet]
+        public async Task<IActionResult> ExportExcel(OrderStatus? status, DateTime? fromDate, DateTime? toDate, string? keyword)
+        {
+            var restaurant = await GetMyRestaurantAsync();
+            if (restaurant == null) return RedirectToRegister();
+
+            var orders = await QueryOrdersForExportAsync(restaurant.Id, status, fromDate, toDate, keyword);
+            var bytes = _reportExportService.BuildOrdersExcel($"Báo cáo doanh thu - {restaurant.Name}", orders, isOwnerView: true);
+            var fileName = $"BaoCao_{restaurant.Id}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+            return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+        }
+
+        // GET /Owner/ExportPdf
+        [HttpGet]
+        public async Task<IActionResult> ExportPdf(OrderStatus? status, DateTime? fromDate, DateTime? toDate, string? keyword)
+        {
+            var restaurant = await GetMyRestaurantAsync();
+            if (restaurant == null) return RedirectToRegister();
+
+            var orders = await QueryOrdersForExportAsync(restaurant.Id, status, fromDate, toDate, keyword);
+            var subtitle = $"Nhà hàng: {restaurant.Name} • {restaurant.Address}";
+            var bytes = _reportExportService.BuildOrdersPdf("BÁO CÁO DOANH THU & ĐƠN HÀNG", subtitle, orders, isOwnerView: true);
+            var fileName = $"BaoCao_{restaurant.Id}_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+            return File(bytes, "application/pdf", fileName);
         }
     }
 }

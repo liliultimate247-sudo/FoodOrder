@@ -1,78 +1,146 @@
 /* ==========================================================================
-   Driver Channel (Kênh Tài Xế) — Sarab Theme Sync
+   Driver Channel (Kênh Tài Xế) — Luminous Warm Light-Depth Theme Sync
    ========================================================================== */
 .driver-header-bar {
-  background: #ffffff;
-  border: 1px solid rgba(26, 26, 26, 0.08);
-  border-radius: 16px;
-  padding: 0.9rem 1.15rem;
-  box-shadow: 0 4px 16px rgba(26, 26, 26, 0.05);
+  background:
+    radial-gradient(circle at 92% 0%, rgba(246, 166, 35, 0.16), transparent 46%),
+    linear-gradient(135deg, #ffffff 0%, #fffaf2 100%);
+  border: 1px solid rgba(160, 114, 72, 0.18);
+  border-radius: 18px;
+  padding: 1rem 1.25rem;
+  box-shadow:
+    0 2px 4px rgba(120, 74, 34, 0.05),
+    0 12px 28px -10px rgba(132, 78, 34, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.driver-hero-card {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(246, 166, 35, 0.2), transparent 44%),
+    radial-gradient(circle at 12% 95%, rgba(232, 40, 26, 0.09), transparent 45%),
+    linear-gradient(135deg, #ffffff 0%, #fffaf2 55%, #fdf1e0 100%);
+  border: 1px solid rgba(214, 152, 86, 0.24);
+  border-radius: 20px;
+  padding: 1.35rem 1.5rem;
+  box-shadow:
+    0 2px 4px rgba(120, 74, 34, 0.05),
+    0 14px 32px -12px rgba(140, 80, 32, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
 
 .driver-nav .nav-link {
   white-space: nowrap;
-  color: #374151;
-  background: #ffffff;
-  border: 1px solid rgba(26, 26, 26, 0.1);
+  color: #54473d;
+  background: linear-gradient(180deg, #ffffff 0%, #fffdfa 100%);
+  border: 1px solid rgba(160, 114, 72, 0.16);
   border-radius: 999px;
-  padding: 0.5rem 1.05rem;
+  padding: 0.54rem 1.1rem;
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px rgba(120, 74, 34, 0.05);
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .driver-nav .nav-link:hover {
   border-color: var(--primary);
   color: var(--primary);
-  background: var(--cream);
+  background: #fff9f0;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -6px rgba(232, 40, 26, 0.2);
 }
 
 .driver-nav .nav-link.active {
-  background: linear-gradient(135deg, var(--primary), var(--primary-dark)) !important;
-  border-color: var(--primary) !important;
+  background: linear-gradient(135deg, var(--primary) 0%, #f05a28 100%) !important;
+  border-color: transparent !important;
   color: #ffffff !important;
-  box-shadow: 0 5px 16px rgba(232, 40, 26, 0.28);
+  box-shadow:
+    0 10px 22px -8px rgba(232, 40, 26, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
 .stat-tile {
-  border-radius: 1rem;
-  padding: 1rem 0.65rem;
+  border-radius: 18px;
+  padding: 1.1rem 0.9rem;
   text-align: center;
   height: 100%;
-  box-shadow: 0 3px 12px rgba(26, 26, 26, 0.04);
+  background: linear-gradient(180deg, #ffffff 0%, #fffdfa 100%);
+  border: 1px solid rgba(160, 114, 72, 0.15) !important;
+  box-shadow:
+    0 2px 4px rgba(120, 74, 34, 0.04),
+    0 10px 24px -10px rgba(132, 78, 34, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat-tile:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 4px 10px rgba(120, 74, 34, 0.06),
+    0 16px 32px -12px rgba(140, 80, 32, 0.18);
+}
+
+.stat-tile.bg-success-subtle {
+  background: linear-gradient(145deg, #f2fdf5 0%, #e4f8ea 100%) !important;
+  border-color: rgba(22, 163, 74, 0.22) !important;
+}
+
+.stat-tile.bg-primary-subtle {
+  background: linear-gradient(145deg, #f2f7ff 0%, #e4eeff 100%) !important;
+  border-color: rgba(59, 130, 246, 0.22) !important;
+}
+
+.stat-tile.bg-warning-subtle {
+  background: linear-gradient(145deg, #fffdf2 0%, #fef3d4 100%) !important;
+  border-color: rgba(245, 158, 11, 0.26) !important;
 }
 
 .stat-num {
   font-family: "Be Vietnam Pro", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-  font-size: 1.65rem;
+  font-size: 1.55rem;
   font-weight: 800;
   line-height: 1.15;
 }
 
 .stat-label {
-  font-size: 0.8rem;
-  color: #555555;
-  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #7c6b5e;
+  margin-top: 0.25rem;
 }
 
 .driver-card {
+  background: linear-gradient(180deg, #ffffff 0%, #fffdfa 100%);
+  border: 1px solid rgba(160, 114, 72, 0.15) !important;
   border-left: 4px solid #adb5bd !important;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow:
+    0 2px 4px rgba(120, 74, 34, 0.05),
+    0 10px 24px -10px rgba(132, 78, 34, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
 }
 
 .driver-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 28px rgba(26, 26, 26, 0.09) !important;
+  transform: translateY(-4px);
+  box-shadow:
+    0 6px 14px rgba(120, 74, 34, 0.07),
+    0 20px 38px -12px rgba(140, 80, 32, 0.2) !important;
 }
 
-.driver-card.status-accepted { border-left-color: #0dcaf0 !important; }
+.driver-card.status-accepted { border-left-color: #3b82f6 !important; }
 .driver-card.status-preparing { border-left-color: var(--secondary) !important; }
 .driver-card.status-delivering { border-left-color: var(--primary) !important; }
-.driver-card.status-delivered { border-left-color: var(--green) !important; }
+.driver-card.status-delivered { border-left-color: #16a34a !important; }
+
+.driver-route {
+  background: #fcf8f2;
+  border: 1px solid rgba(160, 114, 72, 0.12);
+  border-radius: 12px;
+  padding: 0.65rem 0.8rem;
+}
 
 .route-dot {
   display: inline-block;
@@ -82,16 +150,23 @@
   margin-right: 0.45rem;
 }
 
-.route-dot.pick { background: var(--primary); }
-.route-dot.drop { background: var(--green); }
+.route-dot.pick {
+  background: var(--primary);
+  box-shadow: 0 0 0 3px rgba(232, 40, 26, 0.16);
+}
+.route-dot.drop {
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+}
 
 .empty-box {
-  background: #ffffff;
-  border: 1px dashed rgba(232, 40, 26, 0.22);
-  border-radius: 1rem;
-  padding: 2.2rem 1rem;
+  background: linear-gradient(180deg, #ffffff 0%, #fcf8f2 100%);
+  border: 1px dashed rgba(176, 125, 80, 0.34);
+  border-radius: 18px;
+  padding: 2.4rem 1rem;
   text-align: center;
-  color: #6c757d;
+  color: #7c6b5e;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .driver-action .btn-lg {
@@ -99,8 +174,15 @@
   border-radius: 12px;
 }
 
+.history-row {
+  background: linear-gradient(180deg, #ffffff 0%, #fffdfa 100%);
+  border: 1px solid rgba(160, 114, 72, 0.14) !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
 .history-row:hover {
-  box-shadow: 0 0.6rem 1.25rem rgba(232, 40, 26, 0.09) !important;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px -8px rgba(140, 80, 32, 0.16) !important;
 }
 
 @media (min-width: 992px) {

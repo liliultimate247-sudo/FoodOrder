@@ -1,0 +1,83 @@
+@model OwnerShellViewModel
+@{
+    var r = Model.Restaurant;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+<div class="owner-topbar-inner">
+    <div class="d-flex align-items-center gap-3 min-w-0">
+        @if (!Model.IsOnboarding)
+        {
+            <button type="button" class="owner-menu-trigger d-lg-none" id="ownerSidebarOpen" aria-label="Mở menu điều hướng">
+                <i class="fas fa-bars"></i>
+            </button>
+        }
+        else
+        {
+            <a asp-controller="Home" asp-action="Index" class="owner-brand-mark text-decoration-none" title="Về trang chủ">
+                <i class="fas fa-utensils"></i>
+            </a>
+        }
+        <div class="min-w-0">
+            <div class="owner-topbar-title text-truncate">@Model.PageTitle</div>
+            @if (!string.IsNullOrWhiteSpace(Model.PageSubtitle))
+            {
+                <div class="owner-topbar-sub text-truncate">@Model.PageSubtitle</div>
+            }
+            else if (r != null)
+            {
+                <div class="owner-topbar-sub text-truncate">
+                    <span>@r.Name</span>
+                    <span class="mx-1 opacity-50">·</span>
+                    <span id="ownerLiveClock">@DateTime.Now.ToString("HH:mm · dd/MM/yyyy")</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="owner-topbar-actions">
+        @if (r != null && !Model.IsOnboarding)
+        {
+            @if (r.Status != RestaurantStatus.Suspended)
+            {
+                <form asp-controller="Owner" asp-action="ToggleOpen" method="post" class="d-none d-md-inline-flex"
+                      data-owner-form data-confirm="@(r.IsOpen ? "Tạm đóng quán? Khách sẽ không thể đặt món." : "Mở cửa quán để bắt đầu nhận đơn?")">
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <button type="submit" class="owner-status-toggle @(r.IsOpen ? "is-open" : "is-closed")">
+                        <span class="owner-live-dot @(r.IsOpen ? "is-open" : "is-closed")"></span>
+                        <span>@(r.IsOpen ? "Đang mở cửa" : "Đang tạm đóng")</span>
+                        <i class="fas fa-power-off ms-1 opacity-75"></i>
+                    </button>
+                </form>
+            }
+
+            <a asp-controller="Owner" asp-action="CreateItem" class="btn btn-sm btn-brand rounded-pill px-3 d-none d-sm-inline-flex align-items-center gap-2">
+                <i class="fas fa-plus"></i>
+                <span>Thêm món</span>
+            </a>
+
+            <div class="dropdown">
+                <button type="button" class="owner-icon-pill position-relative" data-bs-toggle="dropdown" data-notif-trigger
+                        title="Thông báo của quán" aria-label="Thông báo">
+                    <i class="fas fa-bell"></i>
+                    <span data-notif-badge class="owner-bell-badge d-none">0</span>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-3" style="width:330px;max-width:92vw;">
+                    <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
+                        <span class="fw-bold small text-dark"><i class="fas fa-bell text-brand me-1"></i>Thông báo</span>
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small text-brand fw-semibold" data-notif-mark-all>Đọc hết</button>
+                    </div>
+                    <div data-notif-list style="max-height:290px;overflow-y:auto;">
+                        <div class="text-center text-muted small py-3">Đang tải...</div>
+                    </div>
+                    <div class="pt-2 mt-2 border-top text-center">
+                        <a asp-area="" asp-controller="Notifications" asp-action="Index" class="small fw-semibold text-brand text-decoration-none">Xem tất cả thông báo →</a>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <a asp-controller="Account" asp-action="Manage" class="owner-icon-pill" title="Tài khoản (@Model.OwnerDisplayName)">
+            <i class="fas fa-user"></i>
+        </a>
+    </div>
+</div>

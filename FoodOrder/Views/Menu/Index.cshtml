@@ -1,0 +1,505 @@
+@model MenuDiscoveryViewModel
+@{
+    ViewData["Title"] = string.IsNullOrWhiteSpace(Model.Q) ? "Thực đơn & Tìm quán" : $"Tìm kiếm: {Model.Q}";
+    ViewData["FullWidth"] = true;
+
+    var sortOptions = new (string Key, string Label, string Icon)[]
+    {
+        ("relevant", "Phù hợp nhất", "fa-fire"),
+        ("rating", "Đánh giá cao nhất", "fa-star"),
+        ("price_asc", "Giá thấp đến cao", "fa-sort-amount-up-alt"),
+        ("price_desc", "Giá cao đến thấp", "fa-sort-amount-down")
+    };
+    var currentSortLabel = sortOptions.FirstOrDefault(s => s.Key == Model.Sort).Label ?? "Phù hợp nhất";
+}
+
+<section class="fo-grab-page py-4 py-md-5">
+    <div class="container">
+        <!-- 1. GrabFood-Inspired Search & Custom Sculpted Filter Header -->
+        <div class="fo-grab-search-shell mb-4">
+            <form asp-controller="Menu" asp-action="Index" method="get" id="foMenuSearchForm">
+                @if (!string.IsNullOrEmpty(Model.Cuisine)) { <input type="hidden" name="cuisine" value="@Model.Cuisine" /> }
+                @if (!string.IsNullOrEmpty(Model.Area)) { <input type="hidden" name="area" value="@Model.Area" /> }
+                @if (Model.MaxPrice.HasValue) { <input type="hidden" name="maxPrice" value="@Model.MaxPrice" /> }
+                @if (Model.IsOpen == true) { <input type="hidden" name="isOpen" value="true" /> }
+                @if (Model.VerifiedOnly == true) { <input type="hidden" name="verifiedOnly" value="true" /> }
+                @if (!string.IsNullOrEmpty(Model.Sort) && Model.Sort != "relevant") { <input type="hidden" name="sort" value="@Model.Sort" /> }
+
+                <div class="fo-grab-searchbar">
+                    <span class="fo-grab-search-icon"><i class="fas fa-search"></i></span>
+                    <input type="search" id="foGrabQuery" name="q" value="@Model.Q"
+                           class="fo-grab-search-input"
+                           placeholder="Tìm món ăn hoặc nhà hàng (vd: Cơm tấm, Phở, Trà sữa, Burger...)"
+                           autocomplete="off" />
+                    @if (!string.IsNullOrWhiteSpace(Model.Q))
+                    {
+                        <a asp-action="Index"
+                           asp-route-cuisine="@Model.Cuisine"
+                           asp-route-area="@Model.Area"
+                           asp-route-maxPrice="@Model.MaxPrice"
+                           asp-route-isOpen="@Model.IsOpen"
+                           asp-route-verifiedOnly="@Model.VerifiedOnly"
+                           asp-route-sort="@Model.Sort"
+                           class="fo-grab-clear-btn" title="Xóa từ khóa" aria-label="Xóa từ khóa">
+                            <i class="fas fa-times"></i>
+                        </a>
+                    }
+                    <button type="submit" class="btn btn-brand rounded-pill px-3 px-md-4 fw-semibold">Tìm kiếm</button>
+                </div>
+            </form>
+
+            <!-- Result context subtitle -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-2">
+                <div class="fo-grab-context">
+                    @if (!string.IsNullOrWhiteSpace(Model.Q))
+                    {
+                        <span>Hiển thị kết quả cho <strong class="text-dark">“@Model.Q”</strong> trong <strong class="text-brand">Giao hàng</strong></span>
+                        <span class="text-muted ms-1">(@Model.TotalRestaurants quán · @Model.TotalMatchedDishes món khớp)</span>
+                    }
+                    else
+                    {
+                        <span>Khám phá <strong class="text-dark">@Model.TotalRestaurants nhà hàng</strong> đang phục vụ trong <strong class="text-brand">Giao hàng</strong></span>
+                    }
+                </div>
+                @if (Model.HasActiveFilters)
+                {
+                    <a asp-action="Index" class="small fw-semibold text-brand text-decoration-none">
+                        <i class="fas fa-redo me-1"></i>Xóa tất cả bộ lọc
+                    </a>
+                }
+            </div>
+
+            <!-- Sculpted Filter Bar (Custom Animated Dropdowns — zero raw OS select!) -->
+            <div class="fo-grab-filters" role="region" aria-label="Bộ lọc tìm kiếm">
+                <span class="fo-grab-filter-icon" title="Bộ lọc"><i class="fas fa-sliders-h"></i></span>
+
+                <!-- Custom Dropdown 1: Sắp xếp / Lọc theo -->
+                <div class="fo-custom-dd" data-fo-dd>
+                    <button type="button" class="fo-grab-dd-btn @(Model.Sort != "relevant" ? "is-active" : null)"
+                            aria-haspopup="listbox" aria-expanded="false">
+                        <i class="fas fa-sort-amount-down"></i>
+                        <span>Lọc theo: @currentSortLabel</span>
+                        <i class="fas fa-chevron-down fo-dd-chevron"></i>
+                    </button>
+                    <div class="fo-custom-dd-menu" role="listbox" aria-label="Sắp xếp theo">
+                        <div class="fo-custom-dd-header">Sắp xếp kết quả</div>
+                        @foreach (var opt in sortOptions)
+                        {
+                            var active = Model.Sort == opt.Key;
+                            <a asp-action="Index"
+                               asp-route-q="@Model.Q"
+                               asp-route-cuisine="@Model.Cuisine"
+                               asp-route-area="@Model.Area"
+                               asp-route-maxPrice="@Model.MaxPrice"
+                               asp-route-isOpen="@Model.IsOpen"
+                               asp-route-verifiedOnly="@Model.VerifiedOnly"
+                               asp-route-sort="@(opt.Key == "relevant" ? null : opt.Key)"
+                               class="fo-custom-dd-item @(active ? "is-selected" : null)" role="option" aria-selected="@(active ? "true" : "false")">
+                                <span class="fo-custom-dd-item-ico"><i class="fas @opt.Icon"></i></span>
+                                <span class="flex-grow-1">@opt.Label</span>
+                                @if (active)
+                                {
+                                    <i class="fas fa-check fo-custom-dd-check"></i>
+                                }
+                            </a>
+                        }
+                    </div>
+                </div>
+
+                <!-- Custom Dropdown 2: Loại ẩm thực -->
+                <div class="fo-custom-dd" data-fo-dd>
+                    <button type="button" class="fo-grab-dd-btn @(!string.IsNullOrEmpty(Model.Cuisine) ? "is-active" : null)"
+                            aria-haspopup="listbox" aria-expanded="false">
+                        <i class="fas fa-utensils"></i>
+                        <span>@(string.IsNullOrEmpty(Model.Cuisine) ? "Tất cả ẩm thực" : Model.Cuisine)</span>
+                        <i class="fas fa-chevron-down fo-dd-chevron"></i>
+                    </button>
+                    <div class="fo-custom-dd-menu" role="listbox" aria-label="Chọn loại ẩm thực">
+                        <div class="fo-custom-dd-header">Loại ẩm thực</div>
+                        <a asp-action="Index"
+                           asp-route-q="@Model.Q"
+                           asp-route-area="@Model.Area"
+                           asp-route-maxPrice="@Model.MaxPrice"
+                           asp-route-isOpen="@Model.IsOpen"
+                           asp-route-verifiedOnly="@Model.VerifiedOnly"
+                           asp-route-sort="@(Model.Sort == "relevant" ? null : Model.Sort)"
+                           class="fo-custom-dd-item @(string.IsNullOrEmpty(Model.Cuisine) ? "is-selected" : null)" role="option">
+                            <span class="fo-custom-dd-item-ico"><i class="fas fa-th-large"></i></span>
+                            <span class="flex-grow-1">Tất cả ẩm thực</span>
+                            @if (string.IsNullOrEmpty(Model.Cuisine))
+                            {
+                                <i class="fas fa-check fo-custom-dd-check"></i>
+                            }
+                        </a>
+                        @foreach (var c in Model.AvailableCuisines)
+                        {
+                            var active = string.Equals(Model.Cuisine, c, StringComparison.OrdinalIgnoreCase);
+                            <a asp-action="Index"
+                               asp-route-q="@Model.Q"
+                               asp-route-cuisine="@c"
+                               asp-route-area="@Model.Area"
+                               asp-route-maxPrice="@Model.MaxPrice"
+                               asp-route-isOpen="@Model.IsOpen"
+                               asp-route-verifiedOnly="@Model.VerifiedOnly"
+                               asp-route-sort="@(Model.Sort == "relevant" ? null : Model.Sort)"
+                               class="fo-custom-dd-item @(active ? "is-selected" : null)" role="option">
+                                <span class="fo-custom-dd-item-ico"><i class="fas fa-utensils"></i></span>
+                                <span class="flex-grow-1">@c</span>
+                                @if (active)
+                                {
+                                    <i class="fas fa-check fo-custom-dd-check"></i>
+                                }
+                            </a>
+                        }
+                    </div>
+                </div>
+
+                <!-- Custom Dropdown 3: Khu vực -->
+                <div class="fo-custom-dd" data-fo-dd>
+                    <button type="button" class="fo-grab-dd-btn @(!string.IsNullOrEmpty(Model.Area) ? "is-active" : null)"
+                            aria-haspopup="listbox" aria-expanded="false">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <span>@(string.IsNullOrEmpty(Model.Area) ? "Tất cả khu vực" : Model.Area)</span>
+                        <i class="fas fa-chevron-down fo-dd-chevron"></i>
+                    </button>
+                    <div class="fo-custom-dd-menu" role="listbox" aria-label="Chọn khu vực">
+                        <div class="fo-custom-dd-header">Khu vực giao hàng</div>
+                        <a asp-action="Index"
+                           asp-route-q="@Model.Q"
+                           asp-route-cuisine="@Model.Cuisine"
+                           asp-route-maxPrice="@Model.MaxPrice"
+                           asp-route-isOpen="@Model.IsOpen"
+                           asp-route-verifiedOnly="@Model.VerifiedOnly"
+                           asp-route-sort="@(Model.Sort == "relevant" ? null : Model.Sort)"
+                           class="fo-custom-dd-item @(string.IsNullOrEmpty(Model.Area) ? "is-selected" : null)" role="option">
+                            <span class="fo-custom-dd-item-ico"><i class="fas fa-map"></i></span>
+                            <span class="flex-grow-1">Tất cả khu vực</span>
+                            @if (string.IsNullOrEmpty(Model.Area))
+                            {
+                                <i class="fas fa-check fo-custom-dd-check"></i>
+                            }
+                        </a>
+                        @foreach (var a in Model.AvailableAreas)
+                        {
+                            var active = string.Equals(Model.Area, a, StringComparison.OrdinalIgnoreCase);
+                            <a asp-action="Index"
+                               asp-route-q="@Model.Q"
+                               asp-route-cuisine="@Model.Cuisine"
+                               asp-route-area="@a"
+                               asp-route-maxPrice="@Model.MaxPrice"
+                               asp-route-isOpen="@Model.IsOpen"
+                               asp-route-verifiedOnly="@Model.VerifiedOnly"
+                               asp-route-sort="@(Model.Sort == "relevant" ? null : Model.Sort)"
+                               class="fo-custom-dd-item @(active ? "is-selected" : null)" role="option">
+                                <span class="fo-custom-dd-item-ico"><i class="fas fa-map-marker-alt"></i></span>
+                                <span class="flex-grow-1">@a</span>
+                                @if (active)
+                                {
+                                    <i class="fas fa-check fo-custom-dd-check"></i>
+                                }
+                            </a>
+                        }
+                    </div>
+                </div>
+
+                <!-- Price quick toggles -->
+                <a asp-action="Index"
+                   asp-route-q="@Model.Q"
+                   asp-route-cuisine="@Model.Cuisine"
+                   asp-route-area="@Model.Area"
+                   asp-route-maxPrice="@(Model.MaxPrice == 45000 ? (decimal?)null : 45000)"
+                   asp-route-isOpen="@Model.IsOpen"
+                   asp-route-verifiedOnly="@Model.VerifiedOnly"
+                   asp-route-sort="@(Model.Sort == "relevant" ? null : Model.Sort)"
+                   class="fo-grab-pill @(Model.MaxPrice == 45000 ? "is-active" : null)">
+                    <i class="fas fa-tag"></i> Dưới 45.000đ
+                </a>
+
+                <a asp-action="Index"
+                   asp-route-q="@Model.Q"
+                   asp-route-cuisine="@Model.Cuisine"
+                   asp-route-area="@Model.Area"
+                   asp-route-maxPrice="@(Model.MaxPrice == 60000 ? (decimal?)null : 60000)"
+                   asp-route-isOpen="@Model.IsOpen"
+                   asp-route-verifiedOnly="@Model.VerifiedOnly"
+                   asp-route-sort="@(Model.Sort == "relevant" ? null : Model.Sort)"
+                   class="fo-grab-pill @(Model.MaxPrice == 60000 ? "is-active" : null)">
+                    <i class="fas fa-coins"></i> Dưới 60.000đ
+                </a>
+
+                <!-- Open now toggle -->
+                <a asp-action="Index"
+                   asp-route-q="@Model.Q"
+                   asp-route-cuisine="@Model.Cuisine"
+                   asp-route-area="@Model.Area"
+                   asp-route-maxPrice="@Model.MaxPrice"
+                   asp-route-isOpen="@(Model.IsOpen == true ? (bool?)null : true)"
+                   asp-route-verifiedOnly="@Model.VerifiedOnly"
+                   asp-route-sort="@(Model.Sort == "relevant" ? null : Model.Sort)"
+                   class="fo-grab-pill @(Model.IsOpen == true ? "is-active" : null)">
+                    <i class="fas fa-bolt"></i> Đang mở cửa
+                </a>
+
+                <!-- Verified toggle -->
+                <a asp-action="Index"
+                   asp-route-q="@Model.Q"
+                   asp-route-cuisine="@Model.Cuisine"
+                   asp-route-area="@Model.Area"
+                   asp-route-maxPrice="@Model.MaxPrice"
+                   asp-route-isOpen="@Model.IsOpen"
+                   asp-route-verifiedOnly="@(Model.VerifiedOnly == true ? (bool?)null : true)"
+                   asp-route-sort="@(Model.Sort == "relevant" ? null : Model.Sort)"
+                   class="fo-grab-pill @(Model.VerifiedOnly == true ? "is-active" : null)">
+                    <i class="fas fa-shield-alt"></i> Chuẩn VSATTP
+                </a>
+            </div>
+
+            <!-- Quick popular keyword chips when no search term -->
+            @if (string.IsNullOrWhiteSpace(Model.Q))
+            {
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-2 border-top" style="border-color:rgba(160,114,72,0.12)!important;">
+                    <span class="small fw-semibold text-muted"><i class="fas fa-fire text-brand me-1"></i>Phổ biến:</span>
+                    @foreach (var tag in new[] { "Cơm tấm", "Phở", "Bún bò", "Bún thịt nướng", "Trà sữa", "Burger", "Gà rán", "Cà phê" })
+                    {
+                        <a asp-action="Index" asp-route-q="@tag" class="fo-grab-quick-tag">@tag</a>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- 2. GrabFood Horizontal Web Grid (Min 2 restaurants/row even on mobile!) -->
+        @if (!Model.Restaurants.Any())
+        {
+            <div class="bg-white rounded-4 p-5 text-center shadow-sm border">
+                <div class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center rounded-4"
+                     style="width:64px;height:64px;background:var(--fo-brand-soft);color:var(--primary);font-size:1.6rem;">
+                    <i class="fas fa-utensils"></i>
+                </div>
+                <h2 class="h5 fw-bold mb-2">Không tìm thấy quán hoặc món ăn phù hợp</h2>
+                <p class="text-muted small mb-3">Thử rút ngắn từ khóa tìm kiếm hoặc bỏ bớt bộ lọc giá / khu vực.</p>
+                <a asp-action="Index" class="btn btn-brand rounded-pill px-4">Xem tất cả thực đơn</a>
+            </div>
+        }
+        else
+        {
+            <div class="row row-cols-2 row-cols-lg-2 g-2 g-sm-3 g-lg-4">
+                @foreach (var card in Model.Restaurants)
+                {
+                    var r = card.Restaurant;
+                    <div class="col">
+                        <article class="fo-grab-card h-100">
+                            <!-- Top Area: Left = Restaurant Image, Right = Restaurant Details -->
+                            <div class="fo-grab-card-head">
+                                <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@r.Id" class="fo-grab-rest-thumb-wrap">
+                                    @if (!string.IsNullOrEmpty(r.ImageUrl))
+                                    {
+                                        <img src="@r.ImageUrl" alt="@r.Name" class="fo-grab-rest-thumb" loading="lazy" />
+                                    }
+                                    else
+                                    {
+                                        <div class="fo-grab-rest-thumb fo-grab-rest-fallback">
+                                            <i class="fas fa-utensils"></i>
+                                        </div>
+                                    }
+                                    <span class="fo-grab-open-dot @(r.IsOpen ? "is-open" : "is-closed")"
+                                          title="@(r.IsOpen ? "Đang mở cửa" : "Tạm đóng")"></span>
+                                </a>
+
+                                <div class="fo-grab-rest-info min-w-0 flex-grow-1">
+                                    <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@r.Id"
+                                       class="fo-grab-rest-name" title="@r.Name">@r.Name</a>
+
+                                    <div class="fo-grab-meta-row">
+                                        <span class="fo-grab-rating">
+                                            <i class="fas fa-star"></i>
+                                            <strong>@(r.AverageRating > 0 ? r.AverageRating.ToString("0.0") : "Mới")</strong>
+                                            @if (r.TotalReviews > 0)
+                                            {
+                                                <span class="text-muted">(@r.TotalReviews)</span>
+                                            }
+                                        </span>
+                                        <span class="fo-grab-dot">·</span>
+                                        <span class="text-truncate">@r.CuisineType</span>
+                                        <span class="fo-grab-dot d-none d-sm-inline">·</span>
+                                        <span class="d-none d-sm-inline text-truncate">@r.Area</span>
+                                    </div>
+
+                                    <div class="fo-grab-delivery-row">
+                                        <span class="@(r.IsOpen ? "text-success" : "text-muted") fw-semibold">
+                                            <i class="fas @(r.IsOpen ? "fa-motorcycle" : "fa-moon") me-1"></i>@(r.IsOpen ? "Giao ~20 phút" : "Tạm đóng")
+                                        </span>
+                                        <span class="fo-grab-dot d-none d-md-inline">·</span>
+                                        <span class="text-muted d-none d-md-inline">@r.OpeningHours</span>
+                                    </div>
+
+                                    <!-- Signature Badge & Promo Chip -->
+                                    <div class="fo-grab-badges">
+                                        @if (card.IsVerified)
+                                        {
+                                            <span class="fo-grab-verified-pill">
+                                                <i class="fas fa-star"></i> Quán chuẩn VSATTP
+                                            </span>
+                                        }
+                                        @if (!string.IsNullOrEmpty(card.VoucherTitle))
+                                        {
+                                            <span class="fo-grab-deal-pill" title="@card.VoucherSub">
+                                                <span class="fo-grab-deal-ico"><i class="fas fa-ticket-alt"></i></span>
+                                                <span class="text-truncate">
+                                                    <strong>@card.VoucherTitle</strong>
+                                                    @if (!string.IsNullOrEmpty(card.VoucherSub))
+                                                    {
+                                                        <span class="d-none d-xl-inline text-muted ms-1">@card.VoucherSub</span>
+                                                    }
+                                                </span>
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Bottom Area: Horizontal Scrollable Matched Dishes -->
+                            @if (card.Dishes.Any())
+                            {
+                                <div class="fo-grab-dishes-wrap">
+                                    <div class="fo-grab-dishes-track">
+                                        @foreach (var dish in card.Dishes)
+                                        {
+                                            <div class="fo-grab-dish-tile @(dish.IsMatch ? "is-matched" : null)">
+                                                <div class="fo-grab-dish-media">
+                                                    @if (!string.IsNullOrEmpty(dish.ImageUrl))
+                                                    {
+                                                        <img src="@dish.ImageUrl" alt="@dish.Name" loading="lazy" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="fo-grab-dish-placeholder"><i class="fas fa-utensils"></i></div>
+                                                    }
+                                                    <button type="button"
+                                                            class="fo-grab-plus-btn fo-quick-view-btn"
+                                                            data-food-id="@dish.Id"
+                                                            title="Xem nhanh & thêm @dish.Name vào giỏ"
+                                                            aria-label="Thêm @dish.Name vào giỏ">
+                                                        <i class="fas fa-plus"></i>
+                                                    </button>
+                                                </div>
+                                                <div class="fo-grab-dish-price">@dish.Price.ToString("N0") đ</div>
+                                                <button type="button"
+                                                        class="fo-grab-dish-name fo-quick-view-btn"
+                                                        data-food-id="@dish.Id"
+                                                        title="@dish.Name">
+                                                    @dish.Name
+                                                </button>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="fo-grab-dishes-empty">
+                                    <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@r.Id" class="small fw-semibold text-brand text-decoration-none">
+                                        Xem thực đơn đầy đủ của quán <i class="fas fa-arrow-right ms-1"></i>
+                                    </a>
+                                </div>
+                            }
+                        </article>
+                    </div>
+                }
+            </div>
+
+            <!-- Pagination -->
+            @if (Model.TotalPages > 1)
+            {
+                <nav class="mt-4" aria-label="Phân trang thực đơn">
+                    <ul class="pagination justify-content-center flex-wrap">
+                        @for (var p = 1; p <= Model.TotalPages; p++)
+                        {
+                            <li class="page-item @(p == Model.Page ? "active" : null)">
+                                <a class="page-link" asp-action="Index"
+                                   asp-route-page="@p"
+                                   asp-route-q="@Model.Q"
+                                   asp-route-cuisine="@Model.Cuisine"
+                                   asp-route-area="@Model.Area"
+                                   asp-route-maxPrice="@Model.MaxPrice"
+                                   asp-route-isOpen="@Model.IsOpen"
+                                   asp-route-verifiedOnly="@Model.VerifiedOnly"
+                                   asp-route-sort="@(Model.Sort == "relevant" ? null : Model.Sort)">@p</a>
+                            </li>
+                        }
+                    </ul>
+                </nav>
+            }
+        }
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            const pairs = [];
+            document.querySelectorAll('[data-fo-dd]').forEach(dd => {
+                const btn = dd.querySelector('.fo-grab-dd-btn');
+                const menu = dd.querySelector('.fo-custom-dd-menu');
+                if (!btn || !menu) return;
+                // Portal menu to document.body so position:fixed anchors to true viewport (immune to ancestor transforms!)
+                document.body.appendChild(menu);
+                pairs.push({ dd, btn, menu });
+            });
+            if (!pairs.length) return;
+
+            function closeAll(except) {
+                pairs.forEach(p => {
+                    if (p === except) return;
+                    p.dd.classList.remove('is-open');
+                    p.menu.classList.remove('is-open');
+                    p.btn.setAttribute('aria-expanded', 'false');
+                });
+            }
+
+            function positionMenu(p) {
+                const rect = p.btn.getBoundingClientRect();
+                const menuWidth = Math.max(225, rect.width);
+                const vw = window.innerWidth;
+                let left = rect.left;
+                if (left + menuWidth > vw - 14) {
+                    left = Math.max(14, vw - menuWidth - 14);
+                }
+                p.menu.style.minWidth = menuWidth + 'px';
+                p.menu.style.left = Math.round(left) + 'px';
+                p.menu.style.top = Math.round(rect.bottom + 8) + 'px';
+            }
+
+            pairs.forEach(p => {
+                p.btn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    const willOpen = !p.menu.classList.contains('is-open');
+                    closeAll(p);
+                    if (willOpen) {
+                        positionMenu(p);
+                        p.dd.classList.add('is-open');
+                        p.menu.classList.add('is-open');
+                        p.btn.setAttribute('aria-expanded', 'true');
+                    } else {
+                        p.dd.classList.remove('is-open');
+                        p.menu.classList.remove('is-open');
+                        p.btn.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('[data-fo-dd]') && !e.target.closest('.fo-custom-dd-menu')) {
+                    closeAll(null);
+                }
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeAll(null);
+            });
+            window.addEventListener('scroll', () => {
+                const openPair = pairs.find(p => p.menu.classList.contains('is-open'));
+                if (openPair) positionMenu(openPair);
+            }, { passive: true });
+            window.addEventListener('resize', () => closeAll(null), { passive: true });
+        })();
+    </script>
+}

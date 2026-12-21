@@ -1,28 +1,107 @@
 @model OwnerHistoryViewModel
 @{
     ViewData["Title"] = "Lịch sử đơn hàng";
+    ViewData["OwnerSubtitle"] = "Tra cứu, đối soát doanh thu món và theo dõi tỷ lệ hoàn thành đơn";
     ViewData["OwnerTab"] = "history";
     var statuses = Enum.GetValues<OrderStatus>();
+    var todayStr = DateTime.Today.ToString("yyyy-MM-dd");
+    var last7Str = DateTime.Today.AddDays(-6).ToString("yyyy-MM-dd");
+    var monthStartStr = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).ToString("yyyy-MM-dd");
 }
 
-<partial name="_OwnerNav" />
+<!-- Filtered KPI Summary Strip -->
+<div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-4">
+    <div class="col">
+        <div class="owner-kpi-card" style="--kpi-accent:#e8281a;--kpi-bg:rgba(232,40,26,0.1);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="owner-kpi-label">Doanh thu món (đã giao)</div>
+                    <div class="owner-kpi-value tabular-nums">@Model.TotalRevenue.ToString("N0") <span class="fs-6 text-muted">đ</span></div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-coins"></i></span>
+            </div>
+            <div class="owner-kpi-foot"><span>Tính theo bộ lọc hiện tại</span></div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="owner-kpi-card" style="--kpi-accent:#3b82f6;--kpi-bg:rgba(59,130,246,0.12);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="owner-kpi-label">Tổng đơn khớp bộ lọc</div>
+                    <div class="owner-kpi-value tabular-nums">@Model.TotalCount</div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-list-check"></i></span>
+            </div>
+            <div class="owner-kpi-foot"><span>Trang @Model.Page / @Math.Max(1, Model.TotalPages)</span></div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="owner-kpi-card" style="--kpi-accent:#16a34a;--kpi-bg:rgba(22,163,74,0.12);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="owner-kpi-label">Đã giao / Đã hủy</div>
+                    <div class="owner-kpi-value tabular-nums">
+                        <span class="text-success">@Model.DeliveredCount</span>
+                        <span class="text-muted fs-6">/</span>
+                        <span class="text-danger">@Model.CancelledCount</span>
+                    </div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-chart-simple"></i></span>
+            </div>
+            <div class="owner-kpi-foot">
+                <span>Tỷ lệ giao: <strong>@(Model.TotalCount > 0 ? Math.Round((double)Model.DeliveredCount / Model.TotalCount * 100, 1) : 0)%</strong></span>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="owner-kpi-card" style="--kpi-accent:#f59e0b;--kpi-bg:rgba(245,158,11,0.14);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="owner-kpi-label">Giá trị TB/đơn giao</div>
+                    <div class="owner-kpi-value tabular-nums">@Model.AverageOrderValue.ToString("N0") <span class="fs-6 text-muted">đ</span></div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-receipt"></i></span>
+            </div>
+            <div class="owner-kpi-foot"><span>Trung bình tiền món</span></div>
+        </div>
+    </div>
+</div>
 
-<h1 class="h4 fw-bold mb-3">
-    Lịch sử đơn hàng
-    <span class="badge bg-secondary-subtle text-dark align-middle">@Model.TotalCount</span>
-</h1>
-
-<div class="card border-0 shadow-sm rounded-4 mb-3">
-    <div class="card-body p-3">
+<!-- Filter Toolbar Card -->
+<div class="owner-surface mb-4">
+    <div class="owner-surface-header">
+        <h2 class="owner-surface-title">
+            <span class="owner-surface-title-icon"><i class="fas fa-filter"></i></span>
+            Bộ lọc lịch sử đơn hàng
+        </h2>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <a asp-action="History" asp-route-fromDate="@todayStr" asp-route-toDate="@todayStr" asp-route-status="@Model.Status"
+               class="owner-filter-chip @(Model.FromDate?.ToString("yyyy-MM-dd") == todayStr && Model.ToDate?.ToString("yyyy-MM-dd") == todayStr ? "is-active" : null)">Hôm nay</a>
+            <a asp-action="History" asp-route-fromDate="@last7Str" asp-route-toDate="@todayStr" asp-route-status="@Model.Status"
+               class="owner-filter-chip @(Model.FromDate?.ToString("yyyy-MM-dd") == last7Str ? "is-active" : null)">7 ngày</a>
+            <a asp-action="History" asp-route-fromDate="@monthStartStr" asp-route-toDate="@todayStr" asp-route-status="@Model.Status"
+               class="owner-filter-chip @(Model.FromDate?.ToString("yyyy-MM-dd") == monthStartStr ? "is-active" : null)">Tháng này</a>
+            <a asp-action="History" class="owner-filter-chip @(!Model.FromDate.HasValue && !Model.ToDate.HasValue && !Model.Status.HasValue && string.IsNullOrWhiteSpace(Model.Keyword) ? "is-active" : null)">Tất cả</a>
+            <a asp-action="ExportExcel" asp-route-status="@Model.Status" asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")" asp-route-keyword="@Model.Keyword"
+               class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold">
+                <i class="fas fa-file-excel me-1"></i>Xuất Excel
+            </a>
+            <a asp-action="ExportPdf" asp-route-status="@Model.Status" asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")" asp-route-keyword="@Model.Keyword"
+               class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold">
+                <i class="fas fa-file-pdf me-1"></i>Xuất PDF
+            </a>
+        </div>
+    </div>
+    <div class="owner-surface-body">
         <form asp-action="History" method="get" class="row g-2 align-items-end">
             <div class="col-12 col-md-3">
-                <label for="keyword" class="form-label small text-muted mb-1">Tìm kiếm</label>
-                <input id="keyword" name="keyword" value="@Model.Keyword" class="form-control" placeholder="Mã đơn, tên khách, địa chỉ" />
+                <label for="keyword" class="form-label">Tìm kiếm</label>
+                <input id="keyword" name="keyword" value="@Model.Keyword" class="form-control" placeholder="Mã đơn, tên khách, địa chỉ..." />
             </div>
             <div class="col-12 col-md-3">
-                <label for="status" class="form-label small text-muted mb-1">Trạng thái</label>
+                <label for="status" class="form-label">Trạng thái</label>
                 <select id="status" name="status" class="form-select">
-                    <option value="">Tất cả</option>
+                    <option value="">Tất cả trạng thái</option>
                     @foreach (var s in statuses)
                     {
                         <option value="@s" selected="@(Model.Status == s)">@s.GetDisplayName()</option>
@@ -30,28 +109,32 @@
                 </select>
             </div>
             <div class="col-6 col-md-2">
-                <label for="fromDate" class="form-label small text-muted mb-1">Từ ngày</label>
+                <label for="fromDate" class="form-label">Từ ngày</label>
                 <input id="fromDate" name="fromDate" type="date" value="@Model.FromDate?.ToString("yyyy-MM-dd")" class="form-control" />
             </div>
             <div class="col-6 col-md-2">
-                <label for="toDate" class="form-label small text-muted mb-1">Đến ngày</label>
+                <label for="toDate" class="form-label">Đến ngày</label>
                 <input id="toDate" name="toDate" type="date" value="@Model.ToDate?.ToString("yyyy-MM-dd")" class="form-control" />
             </div>
             <div class="col-12 col-md-2 d-flex gap-2">
-                <button type="submit" class="btn btn-brand flex-fill">Lọc</button>
-                <a asp-action="History" class="btn btn-outline-secondary flex-fill">Xóa</a>
+                <button type="submit" class="btn btn-brand flex-fill btn-touch fw-semibold">
+                    <i class="fas fa-search me-1"></i>Lọc
+                </button>
+                <a asp-action="History" class="btn btn-outline-secondary btn-touch d-inline-flex align-items-center justify-content-center px-3" title="Xóa bộ lọc">
+                    <i class="fas fa-rotate-left"></i>
+                </a>
             </div>
         </form>
     </div>
 </div>
 
-<p class="small text-muted mb-2">Doanh thu món (đơn đã giao trong bộ lọc): <strong class="text-brand">@Model.TotalRevenue.ToString("N0") đ</strong></p>
-
 @if (!Model.Orders.Any())
 {
     <div class="empty-state">
-        <p class="mb-1">Không tìm thấy đơn hàng nào.</p>
-        <p class="small mb-0">Thử đổi bộ lọc hoặc <a asp-action="History" class="text-brand">xem tất cả đơn</a>.</p>
+        <div class="empty-state-icon"><i class="fas fa-file-invoice"></i></div>
+        <h2 class="h6 fw-bold text-dark mb-1">Không tìm thấy đơn hàng nào</h2>
+        <p class="small mb-3">Thử thay đổi khoảng ngày, trạng thái hoặc từ khóa tìm kiếm.</p>
+        <a asp-action="History" class="btn btn-outline-brand btn-sm rounded-pill px-4">Xem tất cả đơn hàng</a>
     </div>
 }
 else
@@ -59,27 +142,25 @@ else
     <div class="vstack gap-2">
         @foreach (var o in Model.Orders)
         {
-            <a asp-action="OrderDetails" asp-route-id="@o.Id"
-               class="card border-0 shadow-sm rounded-4 owner-card-link history-row order-status-card status-@o.Status.ToString().ToLowerInvariant()">
-                <div class="card-body p-3">
-                    <div class="row g-2 align-items-center">
-                        <div class="col-12 col-md-3">
-                            <div class="fw-bold">#@o.OrderCode</div>
-                            <div class="small text-muted">@o.OrderItems.Count dòng món · @o.PaymentMethod.GetDisplayName()</div>
-                        </div>
-                        <div class="col-12 col-md-4 min-w-0">
-                            <div class="history-col-label">Khách hàng</div>
-                            <div class="fw-semibold text-truncate">@o.Customer.FullName</div>
-                            <div class="small text-muted text-truncate">@o.DeliveryAddress</div>
-                        </div>
-                        <div class="col-6 col-md-2">
-                            <div class="history-col-label">Thời gian</div>
-                            <div class="small">@o.CreatedAt.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</div>
-                        </div>
-                        <div class="col-6 col-md-3 text-end">
-                            <div class="fw-bold text-brand">@o.SubTotal.ToString("N0") đ</div>
-                            <partial name="_StatusBadge" model="o.Status" />
-                        </div>
+            <a asp-action="OrderDetails" asp-route-id="@o.Id" class="owner-history-row">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-3">
+                        <div class="fw-bold text-dark tabular-nums">#@o.OrderCode</div>
+                        <div class="small text-muted">@o.OrderItems.Sum(i => i.Quantity) phần (@o.OrderItems.Count món) · @o.PaymentMethod.GetDisplayName()</div>
+                    </div>
+                    <div class="col-12 col-md-4 min-w-0">
+                        <div class="history-col-label">Khách hàng</div>
+                        <div class="fw-semibold text-dark text-truncate">@o.Customer.FullName</div>
+                        <div class="small text-muted text-truncate"><i class="fas fa-location-dot me-1 opacity-75"></i>@o.DeliveryAddress</div>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <div class="history-col-label">Thời gian</div>
+                        <div class="small fw-semibold text-dark tabular-nums">@o.CreatedAt.ToLocalTime().ToString("HH:mm")</div>
+                        <div class="small text-muted tabular-nums">@o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</div>
+                    </div>
+                    <div class="col-6 col-md-3 text-end">
+                        <div class="fw-bold text-brand fs-6 tabular-nums mb-1">@o.SubTotal.ToString("N0") đ</div>
+                        <partial name="_StatusBadge" model="o.Status" />
                     </div>
                 </div>
             </a>
@@ -88,7 +169,7 @@ else
 
     @if (Model.TotalPages > 1)
     {
-        <nav class="mt-3" aria-label="Phân trang lịch sử">
+        <nav class="mt-4" aria-label="Phân trang lịch sử">
             <ul class="pagination justify-content-center flex-wrap">
                 @for (var p = 1; p <= Model.TotalPages; p++)
                 {

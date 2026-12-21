@@ -14,6 +14,13 @@ public class HomeSearchViewModel
     public List<Restaurant> Restaurants { get; set; } = new();
     public List<MenuItem> MenuItems { get; set; } = new();
 
+    // Promotional Banners & Live Showcase Data
+    public List<Voucher> ActiveVouchers { get; set; } = new();
+    public List<MenuItem> NewDishes { get; set; } = new();
+    public List<MenuItem> BudgetDeals { get; set; } = new();
+    public int TotalApprovedRestaurants { get; set; }
+    public int TotalApprovedDishes { get; set; }
+
     // Filter options
     public List<string> AvailableCuisines { get; set; } = new();
     public List<string> AvailableAreas { get; set; } = new();

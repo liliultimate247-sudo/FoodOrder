@@ -1,0 +1,280 @@
+@model OwnerPartnerHubViewModel
+@{
+    ViewData["Title"] = "Kiểm định & Đối tác";
+    ViewData["OwnerSubtitle"] = "Quy trình đối tác chuẩn 5 bước và danh sách các nhà hàng đạt chứng nhận VSATTP";
+    ViewData["OwnerTab"] = "partner";
+
+    var r = Model.MyRestaurant;
+    var cert = Model.MyCertification;
+    var certStatus = cert?.Status ?? VerificationStatus.Unverified;
+
+    var step1Done = true;
+    var step2Done = cert != null;
+    var step3Done = Model.MyMenuCount > 0;
+    var step4Done = r.Status == RestaurantStatus.Approved && certStatus == VerificationStatus.Verified;
+    var step5Done = r.Status == RestaurantStatus.Approved && r.IsOpen && Model.MyMenuCount > 0;
+
+    var completedSteps = new[] { step1Done, step2Done, step3Done, step4Done, step5Done }.Count(x => x);
+}
+
+<!-- Hero Summary Banner -->
+<section class="owner-hero-card mb-4">
+    <div class="position-relative" style="z-index:2;">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <span class="owner-hero-pill is-verified mb-2">
+                    <i class="fas fa-award"></i> Tiêu chuẩn Đối tác FoodOrder
+                </span>
+                <h1 class="owner-hero-name mb-1">Kiểm định VSATTP &amp; Quy trình đối tác</h1>
+                <p class="small mb-0 text-muted" style="max-width: 660px;">
+                    Theo dõi tiến độ đạt chuẩn của quán <strong>@r.Name</strong> (@completedSteps/5 bước hoàn tất) và tham khảo mạng lưới <strong>@Model.VerifiedRestaurants.Count</strong> nhà hàng đã được xác minh an toàn thực phẩm.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-action="Certification" class="btn btn-brand rounded-3 px-3 py-2 fw-semibold">
+                    <i class="fas fa-shield-alt me-1"></i>
+                    @(cert == null ? "Nộp hồ sơ kiểm định" : "Quản lý chứng nhận")
+                </a>
+                <a asp-action="Menu" class="btn owner-hero-btn-light">
+                    <i class="fas fa-utensils me-1"></i>Thực đơn của quán
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Interactive Section Switcher -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div class="owner-seg-control" id="partnerHubTabs" role="group" aria-label="Chọn mục hiển thị">
+        <button type="button" class="owner-seg-btn is-active" data-section="all">Hiển thị tất cả</button>
+        <button type="button" class="owner-seg-btn" data-section="process">Quy trình đối tác (5 bước)</button>
+        <button type="button" class="owner-seg-btn" data-section="verified">Quán đã kiểm định (@Model.VerifiedRestaurants.Count)</button>
+    </div>
+    <div class="small text-muted">
+        Trạng thái hồ sơ quán bạn:
+        <strong class="@(certStatus == VerificationStatus.Verified ? "text-success" : certStatus == VerificationStatus.Pending ? "text-warning-emphasis" : certStatus == VerificationStatus.Rejected ? "text-danger" : "text-dark")">
+            @certStatus.GetDisplayName()
+        </strong>
+    </div>
+</div>
+
+<!-- Section 1: Quy trình đối tác 5 bước (kèm tiến độ thực của quán) -->
+<section class="owner-surface mb-4" id="partnerSectionProcess">
+    <div class="owner-surface-header">
+        <div>
+            <h2 class="owner-surface-title">
+                <span class="owner-surface-title-icon"><i class="fas fa-route"></i></span>
+                Quy trình đăng ký bán hàng &amp; kiểm định (5 bước)
+            </h2>
+            <div class="owner-surface-sub">Hoàn thiện đủ 5 bước để mở bán công khai và nhận huy hiệu Đã kiểm định</div>
+        </div>
+        <span class="owner-trend-pill @(completedSteps == 5 ? "is-up" : "is-warn") tabular-nums">
+            <i class="fas fa-check-double"></i> Hoàn tất @completedSteps/5 bước
+        </span>
+    </div>
+    <div class="owner-surface-body">
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5 g-3">
+            <div class="col">
+                <div class="owner-kpi-card" style="--kpi-accent:@(step1Done ? "#16a34a" : "#e8281a");--kpi-bg:@(step1Done ? "rgba(22,163,74,0.12)" : "rgba(232,40,26,0.1)");">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge rounded-pill @(step1Done ? "bg-success" : "bg-brand")">Bước 1</span>
+                        <i class="fas @(step1Done ? "fa-circle-check text-success" : "fa-circle text-muted")"></i>
+                    </div>
+                    <h3 class="h6 fw-bold mb-1">Chuẩn bị hồ sơ quán</h3>
+                    <p class="small text-muted mb-3">Hoàn thiện tên quán, địa chỉ, tọa độ và giờ mở cửa.</p>
+                    <a asp-action="Profile" class="small fw-semibold text-brand text-decoration-none mt-auto">Xem hồ sơ quán →</a>
+                </div>
+            </div>
+
+            <div class="col">
+                <div class="owner-kpi-card" style="--kpi-accent:@(step2Done ? "#16a34a" : "#f59e0b");--kpi-bg:@(step2Done ? "rgba(22,163,74,0.12)" : "rgba(245,158,11,0.14)");">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge rounded-pill @(step2Done ? "bg-success" : "bg-warning text-dark")">Bước 2</span>
+                        <i class="fas @(step2Done ? "fa-circle-check text-success" : "fa-clock text-warning-emphasis")"></i>
+                    </div>
+                    <h3 class="h6 fw-bold mb-1">Nộp chứng nhận VSATTP</h3>
+                    <p class="small text-muted mb-3">Tải lên giấy phép kinh doanh &amp; chứng nhận an toàn thực phẩm.</p>
+                    <a asp-action="Certification" class="small fw-semibold text-brand text-decoration-none mt-auto">
+                        @(step2Done ? "Xem hồ sơ đã nộp →" : "Nộp chứng nhận ngay →")
+                    </a>
+                </div>
+            </div>
+
+            <div class="col">
+                <div class="owner-kpi-card" style="--kpi-accent:@(step3Done ? "#16a34a" : "#f59e0b");--kpi-bg:@(step3Done ? "rgba(22,163,74,0.12)" : "rgba(245,158,11,0.14)");">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge rounded-pill @(step3Done ? "bg-success" : "bg-warning text-dark")">Bước 3</span>
+                        <i class="fas @(step3Done ? "fa-circle-check text-success" : "fa-circle-plus text-warning-emphasis")"></i>
+                    </div>
+                    <h3 class="h6 fw-bold mb-1">Đăng ký danh sách món</h3>
+                    <p class="small text-muted mb-3">Tạo danh mục và thêm món lẻ hoặc đăng nhiều món cùng lúc.</p>
+                    <a asp-action="Menu" class="small fw-semibold text-brand text-decoration-none mt-auto">
+                        Thực đơn (@Model.MyMenuCount món) →
+                    </a>
+                </div>
+            </div>
+
+            <div class="col">
+                <div class="owner-kpi-card" style="--kpi-accent:@(step4Done ? "#16a34a" : "#3b82f6");--kpi-bg:@(step4Done ? "rgba(22,163,74,0.12)" : "rgba(59,130,246,0.12)");">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge rounded-pill @(step4Done ? "bg-success" : "bg-primary")">Bước 4</span>
+                        <i class="fas @(step4Done ? "fa-circle-check text-success" : "fa-user-shield text-primary")"></i>
+                    </div>
+                    <h3 class="h6 fw-bold mb-1">Admin xét duyệt</h3>
+                    <p class="small text-muted mb-3">Quản trị viên xác minh hồ sơ kiểm định và phê duyệt thực đơn.</p>
+                    <span class="small fw-semibold text-muted mt-auto">
+                        Quán: @r.Status.GetDisplayName()
+                    </span>
+                </div>
+            </div>
+
+            <div class="col">
+                <div class="owner-kpi-card" style="--kpi-accent:@(step5Done ? "#16a34a" : "#8b5cf6");--kpi-bg:@(step5Done ? "rgba(22,163,74,0.12)" : "rgba(139,92,246,0.12)");">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge rounded-pill @(step5Done ? "bg-success" : "bg-secondary")">Bước 5</span>
+                        <i class="fas @(step5Done ? "fa-circle-check text-success" : "fa-store text-muted")"></i>
+                    </div>
+                    <h3 class="h6 fw-bold mb-1">Mở bán công khai</h3>
+                    <p class="small text-muted mb-3">Quán nhận huy hiệu kiểm định và bắt đầu tiếp nhận đơn hàng.</p>
+                    <a asp-action="Storefront" class="small fw-semibold text-brand text-decoration-none mt-auto">Xem trên Trang chủ →</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Section 2: Danh sách Quán đã qua kiểm định -->
+<section class="owner-surface" id="partnerSectionVerified">
+    <div class="owner-surface-header">
+        <div>
+            <h2 class="owner-surface-title">
+                <span class="owner-surface-title-icon" style="color:#16a34a;background:rgba(22,163,74,0.12);border-color:rgba(22,163,74,0.22);">
+                    <i class="fas fa-shield-alt"></i>
+                </span>
+                Quán đã qua kiểm định VSATTP (@Model.VerifiedRestaurants.Count)
+            </h2>
+            <div class="owner-surface-sub">Danh sách các nhà hàng đối tác đã xác minh GPKD và chứng nhận vệ sinh an toàn thực phẩm</div>
+        </div>
+        <div style="min-width:240px;">
+            <input type="search" id="verifiedSearchInput" class="form-control form-control-sm" placeholder="Tìm tên quán, địa chỉ, số VSATTP..." />
+        </div>
+    </div>
+
+    <div class="owner-surface-body">
+        @if (!Model.VerifiedRestaurants.Any())
+        {
+            <div class="empty-state">
+                <div class="empty-state-icon"><i class="fas fa-shield-alt"></i></div>
+                <h3 class="h6 fw-bold text-dark mb-1">Chưa có nhà hàng nào được cấp huy hiệu kiểm định</h3>
+                <p class="small mb-3">Hãy là một trong những nhà hàng đầu tiên hoàn tất hồ sơ VSATTP.</p>
+                <a asp-action="Certification" class="btn btn-brand btn-sm rounded-pill px-4">Nộp hồ sơ kiểm định</a>
+            </div>
+        }
+        else
+        {
+            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3" id="verifiedGrid">
+                @foreach (var item in Model.VerifiedRestaurants)
+                {
+                    var isMine = item.RestaurantId == r.Id;
+                    <div class="col verified-card-col"
+                         data-search="@($"{item.Restaurant.Name} {item.Restaurant.Address} {item.FoodSafetyCertNumber} {item.Restaurant.Area}".ToLowerInvariant())">
+                        <article class="owner-ticket-card h-100">
+                            <div class="owner-ticket-top">
+                                <div class="d-flex align-items-center gap-2 min-w-0">
+                                    @if (!string.IsNullOrEmpty(item.Restaurant.ImageUrl))
+                                    {
+                                        <img src="@item.Restaurant.ImageUrl" alt="@item.Restaurant.Name" class="owner-store-thumb" />
+                                    }
+                                    else
+                                    {
+                                        <div class="owner-store-thumb owner-store-thumb-fallback">@item.Restaurant.Name.Substring(0, 1).ToUpper()</div>
+                                    }
+                                    <div class="min-w-0">
+                                        <div class="fw-bold text-dark text-truncate" title="@item.Restaurant.Name">@item.Restaurant.Name</div>
+                                        <div class="small text-muted text-truncate">@item.Restaurant.CuisineType · @item.Restaurant.Area</div>
+                                    </div>
+                                </div>
+                                <span class="owner-status-pill st-delivered flex-shrink-0">
+                                    <i class="fas fa-check-circle"></i> Đã kiểm định
+                                </span>
+                            </div>
+                            <div class="owner-ticket-body">
+                                <div class="small text-muted">
+                                    <i class="fas fa-location-dot text-brand me-1"></i>@item.Restaurant.Address
+                                </div>
+
+                                <div class="owner-ticket-items">
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span class="text-muted">Số VSATTP</span>
+                                        <strong class="text-dark tabular-nums">@item.FoodSafetyCertNumber</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span class="text-muted">Ngày cấp</span>
+                                        <span class="text-dark tabular-nums">@item.IssuedDate.ToString("dd/MM/yyyy")</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <span class="text-muted">Hết hạn</span>
+                                        <span class="text-dark tabular-nums">@item.ExpiryDate.ToString("dd/MM/yyyy")</span>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex align-items-center justify-content-between gap-2 mt-auto pt-2 border-top">
+                                    <span class="small fw-bold text-warning-emphasis tabular-nums">
+                                        <i class="fas fa-star text-warning me-1"></i>@(item.Restaurant.AverageRating > 0 ? item.Restaurant.AverageRating.ToString("0.0") : "Mới")
+                                        @if (isMine)
+                                        {
+                                            <span class="badge bg-brand ms-1">Quán của bạn</span>
+                                        }
+                                    </span>
+                                    <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@item.RestaurantId"
+                                       class="btn btn-sm btn-outline-brand rounded-pill px-3 fw-semibold">
+                                        Xem thực đơn <i class="fas fa-arrow-right ms-1"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                }
+            </div>
+            <div id="verifiedEmptySearch" class="empty-state d-none mt-3">
+                <p class="small mb-0">Không tìm thấy quán kiểm định nào khớp từ khóa.</p>
+            </div>
+        }
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            const processSec = document.getElementById('partnerSectionProcess');
+            const verifiedSec = document.getElementById('partnerSectionVerified');
+
+            document.querySelectorAll('#partnerHubTabs [data-section]').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    const sec = this.getAttribute('data-section');
+                    document.querySelectorAll('#partnerHubTabs [data-section]').forEach(b => b.classList.remove('is-active'));
+                    this.classList.add('is-active');
+
+                    if (processSec) processSec.classList.toggle('d-none', sec === 'verified');
+                    if (verifiedSec) verifiedSec.classList.toggle('d-none', sec === 'process');
+                });
+            });
+
+            const input = document.getElementById('verifiedSearchInput');
+            const cols = document.querySelectorAll('.verified-card-col');
+            const emptyEl = document.getElementById('verifiedEmptySearch');
+            if (input && cols.length) {
+                input.addEventListener('input', function () {
+                    const kw = this.value.trim().toLowerCase();
+                    let visible = 0;
+                    cols.forEach(c => {
+                        const match = !kw || (c.getAttribute('data-search') || '').includes(kw);
+                        c.classList.toggle('d-none', !match);
+                        if (match) visible++;
+                    });
+                    if (emptyEl) emptyEl.classList.toggle('d-none', visible > 0);
+                });
+            }
+        })();
+    </script>
+}

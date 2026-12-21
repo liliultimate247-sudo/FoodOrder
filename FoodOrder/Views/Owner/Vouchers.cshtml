@@ -1,0 +1,248 @@
+@model OwnerVouchersViewModel
+@{
+    ViewData["Title"] = "Mã giảm giá của quán";
+    ViewData["OwnerSubtitle"] = "Tạo mã khuyến mãi riêng giúp tăng tỷ lệ chốt đơn và giữ chân thực khách";
+    ViewData["OwnerTab"] = "vouchers";
+    var nowUtc = DateTime.UtcNow;
+    var activeCount = Model.Vouchers.Count(v => v.IsActive && v.StartDate <= nowUtc && v.EndDate >= nowUtc && v.UsedCount < v.UsageLimit);
+    var totalUsed = Model.Vouchers.Sum(v => v.UsedCount);
+}
+
+<div class="row row-cols-2 row-cols-xl-4 g-3 mb-4">
+    <div class="col">
+        <div class="owner-kpi-card" style="--kpi-accent:#e8281a;--kpi-bg:rgba(232,40,26,0.1);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="owner-kpi-label">Tổng mã đã tạo</div>
+                    <div class="owner-kpi-value tabular-nums">@Model.Vouchers.Count</div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-ticket-alt"></i></span>
+            </div>
+            <div class="owner-kpi-foot"><span>Riêng cho @Model.Restaurant.Name</span></div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="owner-kpi-card" style="--kpi-accent:#16a34a;--kpi-bg:rgba(22,163,74,0.12);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="owner-kpi-label">Đang hiệu lực</div>
+                    <div class="owner-kpi-value tabular-nums text-success">@activeCount</div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-check-circle"></i></span>
+            </div>
+            <div class="owner-kpi-foot"><span>Khách có thể áp dụng ngay</span></div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="owner-kpi-card" style="--kpi-accent:#3b82f6;--kpi-bg:rgba(59,130,246,0.12);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="owner-kpi-label">Tổng lượt đã dùng</div>
+                    <div class="owner-kpi-value tabular-nums text-primary">@totalUsed</div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-shopping-bag"></i></span>
+            </div>
+            <div class="owner-kpi-foot"><span>Đơn áp dụng mã giảm giá</span></div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="owner-kpi-card" style="--kpi-accent:#f59e0b;--kpi-bg:rgba(245,158,11,0.14);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="owner-kpi-label">Hết hạn / Tạm dừng</div>
+                    <div class="owner-kpi-value tabular-nums">@(Model.Vouchers.Count - activeCount)</div>
+                </div>
+                <span class="owner-kpi-icon"><i class="fas fa-pause-circle"></i></span>
+            </div>
+            <div class="owner-kpi-foot"><span>Có thể bật lại khi cần</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="owner-surface owner-sticky">
+            <div class="owner-surface-header">
+                <h2 class="owner-surface-title">
+                    <span class="owner-surface-title-icon"><i class="fas fa-plus"></i></span>
+                    Tạo mã giảm giá mới
+                </h2>
+            </div>
+            <div class="owner-surface-body">
+                <form asp-action="CreateVoucher" method="post" data-owner-form>
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small rounded-3"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Form.Code" class="form-label"></label>
+                        <input asp-for="Form.Code" class="form-control text-uppercase fw-bold" placeholder="VD: GIAM15K, QUANNGON20" />
+                        <span asp-validation-for="Form.Code" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Form.Description" class="form-label"></label>
+                        <input asp-for="Form.Description" class="form-control" placeholder="Vd: Giảm 15k cho đơn từ 60k" />
+                        <span asp-validation-for="Form.Description" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label asp-for="Form.DiscountType" class="form-label"></label>
+                            <select asp-for="Form.DiscountType" class="form-select" id="ownerVoucherType">
+                                <option value="@VoucherDiscountType.FixedAmount">Số tiền cố định (đ)</option>
+                                <option value="@VoucherDiscountType.Percentage">Theo phần trăm (%)</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label asp-for="Form.DiscountValue" class="form-label"></label>
+                            <input asp-for="Form.DiscountValue" type="number" min="1" step="any" class="form-control tabular-nums" />
+                            <span asp-validation-for="Form.DiscountValue" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label asp-for="Form.MinOrderAmount" class="form-label"></label>
+                            <input asp-for="Form.MinOrderAmount" type="number" min="0" step="1000" class="form-control tabular-nums" />
+                            <span asp-validation-for="Form.MinOrderAmount" class="text-danger small"></span>
+                        </div>
+                        <div class="col-6">
+                            <label asp-for="Form.MaxDiscountAmount" class="form-label"></label>
+                            <input asp-for="Form.MaxDiscountAmount" type="number" min="0" step="1000" class="form-control tabular-nums" placeholder="Không giới hạn" />
+                            <span asp-validation-for="Form.MaxDiscountAmount" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label asp-for="Form.StartDate" class="form-label"></label>
+                            <input asp-for="Form.StartDate" type="date" class="form-control" />
+                            <span asp-validation-for="Form.StartDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-6">
+                            <label asp-for="Form.EndDate" class="form-label"></label>
+                            <input asp-for="Form.EndDate" type="date" class="form-control" />
+                            <span asp-validation-for="Form.EndDate" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 align-items-center mb-4">
+                        <div class="col-6">
+                            <label asp-for="Form.UsageLimit" class="form-label"></label>
+                            <input asp-for="Form.UsageLimit" type="number" min="1" class="form-control tabular-nums" />
+                            <span asp-validation-for="Form.UsageLimit" class="text-danger small"></span>
+                        </div>
+                        <div class="col-6 pt-4">
+                            <div class="form-check form-switch">
+                                <input asp-for="Form.IsActive" class="form-check-input" role="switch" />
+                                <label asp-for="Form.IsActive" class="form-check-label fw-semibold"></label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-brand w-100 btn-touch fw-semibold">
+                        <i class="fas fa-ticket-alt me-2"></i>Phát hành mã giảm giá
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="owner-surface">
+            <div class="owner-surface-header">
+                <div>
+                    <h2 class="owner-surface-title">
+                        <span class="owner-surface-title-icon"><i class="fas fa-tags"></i></span>
+                        Danh sách mã của quán (@Model.Vouchers.Count)
+                    </h2>
+                    <div class="owner-surface-sub">Khách sẽ nhìn thấy các mã đang hiệu lực ngay tại màn hình Thanh toán</div>
+                </div>
+            </div>
+            <div class="owner-surface-body">
+                @if (!Model.Vouchers.Any())
+                {
+                    <div class="empty-state py-5">
+                        <div class="empty-state-icon"><i class="fas fa-ticket-alt"></i></div>
+                        <h3 class="h6 fw-bold text-dark mb-1">Quán chưa có mã giảm giá nào</h3>
+                        <p class="small text-muted mb-0">Tạo mã đầu tiên bên trái để kích thích khách đặt thêm món.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var v in Model.Vouchers)
+                        {
+                            var isExpired = v.EndDate < nowUtc;
+                            var isExhausted = v.UsedCount >= v.UsageLimit;
+                            var isLive = v.IsActive && !isExpired && !isExhausted && v.StartDate <= nowUtc;
+                            var discountLabel = v.DiscountType == VoucherDiscountType.Percentage
+                                ? $"Giảm {v.DiscountValue:0.#}%" + (v.MaxDiscountAmount.HasValue ? $" (tối đa {v.MaxDiscountAmount.Value:N0} đ)" : "")
+                                : $"Giảm {v.DiscountValue:N0} đ";
+
+                            <div class="p-3 rounded-3 border bg-white shadow-sm">
+                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                    <div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="badge rounded-pill px-3 py-2 fw-bold" style="background:rgba(200,62,43,0.12);color:#C83E2B;letter-spacing:0.04em;font-size:0.85rem;">
+                                                <i class="fas fa-ticket-alt me-1"></i>@v.Code
+                                            </span>
+                                            @if (isLive)
+                                            {
+                                                <span class="badge rounded-pill bg-success-subtle text-success">Đang hoạt động</span>
+                                            }
+                                            else if (!v.IsActive)
+                                            {
+                                                <span class="badge rounded-pill bg-secondary-subtle text-secondary">Tạm dừng</span>
+                                            }
+                                            else if (isExpired)
+                                            {
+                                                <span class="badge rounded-pill bg-danger-subtle text-danger">Hết hạn</span>
+                                            }
+                                            else if (isExhausted)
+                                            {
+                                                <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">Hết lượt</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge rounded-pill bg-info-subtle text-info-emphasis">Sắp diễn ra</span>
+                                            }
+                                        </div>
+                                        <div class="fw-bold text-dark mt-2">@discountLabel</div>
+                                        @if (!string.IsNullOrWhiteSpace(v.Description))
+                                        {
+                                            <div class="small text-muted">@v.Description</div>
+                                        }
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <form asp-action="ToggleVoucher" asp-route-id="@v.Id" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                                                <i class="fas @(v.IsActive ? "fa-pause" : "fa-play") me-1"></i>@(v.IsActive ? "Dừng" : "Bật")
+                                            </button>
+                                        </form>
+                                        <form asp-action="DeleteVoucher" asp-route-id="@v.Id" method="post" class="d-inline" data-owner-form data-confirm="Xóa mã @v.Code?">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2" title="Xóa">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-3 small text-muted pt-2 border-top">
+                                    <span><i class="fas fa-coins me-1"></i>Đơn tối thiểu: <strong class="text-dark">@v.MinOrderAmount.ToString("N0") đ</strong></span>
+                                    <span><i class="fas fa-calendar me-1"></i>@v.StartDate.ToLocalTime().ToString("dd/MM/yyyy") – @v.EndDate.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                                    <span class="ms-auto"><i class="fas fa-users me-1"></i>Đã dùng: <strong class="text-dark">@v.UsedCount / @v.UsageLimit</strong></span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

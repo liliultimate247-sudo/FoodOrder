@@ -1,0 +1,175 @@
+@model OwnerShellViewModel
+@{
+    var r = Model.Restaurant;
+    var active = Model.ActiveTab;
+    var pendingOrdersTotal = Model.NewOrderCount + Model.ProcessingOrderCount;
+}
+<div class="owner-sidebar-inner">
+    <!-- Brand -->
+    <div class="owner-brand-row">
+        <a asp-controller="Owner" asp-action="Index" class="owner-brand-link text-decoration-none">
+            <div class="owner-brand-mark">
+                <i class="fas fa-utensils"></i>
+            </div>
+            <div class="min-w-0">
+                <div class="owner-brand-name">Food<span>Order</span></div>
+                <div class="owner-brand-sub">Kênh Chủ Quán</div>
+            </div>
+        </a>
+        <button type="button" class="owner-sidebar-close d-lg-none" id="ownerSidebarClose" aria-label="Đóng menu">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+
+    <!-- Store Live Summary Card -->
+    @if (r != null)
+    {
+        <div class="owner-store-pill">
+            <div class="d-flex align-items-center gap-2">
+                @if (!string.IsNullOrEmpty(r.ImageUrl))
+                {
+                    <img src="@r.ImageUrl" alt="@r.Name" class="owner-store-thumb" />
+                }
+                else
+                {
+                    <div class="owner-store-thumb owner-store-thumb-fallback">@r.Name.Substring(0, 1).ToUpper()</div>
+                }
+                <div class="min-w-0 flex-grow-1">
+                    <div class="owner-store-title text-truncate" title="@r.Name">@r.Name</div>
+                    <div class="owner-store-meta text-truncate">@r.CuisineType · @r.OpeningHours</div>
+                </div>
+            </div>
+            <div class="owner-store-status-row">
+                <span class="owner-live-dot @(r.IsOpen ? "is-open" : "is-closed")"></span>
+                <span class="owner-store-status-text">@(r.IsOpen ? "Đang nhận đơn" : "Đang tạm đóng")</span>
+                <span class="ms-auto owner-store-rating">
+                    <i class="fas fa-star"></i> @(r.AverageRating > 0 ? r.AverageRating.ToString("0.0") : "Mới")
+                </span>
+            </div>
+        </div>
+    }
+
+    <!-- Grouped Navigation -->
+    <nav class="owner-side-nav" aria-label="Menu quản lý nhà hàng">
+        <div class="owner-nav-group">
+            <div class="owner-nav-heading">Vận hành</div>
+            <a asp-controller="Owner" asp-action="Index"
+               class="owner-side-link @(active == "index" ? "is-active" : null)"
+               aria-current="@(active == "index" ? "page" : null)">
+                <span class="owner-side-icon"><i class="fas fa-chart-pie"></i></span>
+                <span class="owner-side-label">Tổng quan</span>
+            </a>
+            <a asp-controller="Owner" asp-action="Storefront"
+               class="owner-side-link @(active == "storefront" ? "is-active" : null)"
+               aria-current="@(active == "storefront" ? "page" : null)">
+                <span class="owner-side-icon"><i class="fas fa-house"></i></span>
+                <span class="owner-side-label">Trang chủ</span>
+            </a>
+            <a asp-controller="Owner" asp-action="Orders"
+               class="owner-side-link @(active == "orders" ? "is-active" : null)"
+               aria-current="@(active == "orders" ? "page" : null)">
+                <span class="owner-side-icon"><i class="fas fa-bell-concierge"></i></span>
+                <span class="owner-side-label">Đơn hàng</span>
+                @if (pendingOrdersTotal > 0)
+                {
+                    <span class="owner-side-badge @(Model.NewOrderCount > 0 ? "is-urgent" : "is-info")"
+                          title="@Model.NewOrderCount đơn mới · @Model.ProcessingOrderCount đang xử lý">@pendingOrdersTotal</span>
+                }
+            </a>
+            <a asp-controller="Owner" asp-action="History"
+               class="owner-side-link @(active == "history" ? "is-active" : null)"
+               aria-current="@(active == "history" ? "page" : null)">
+                <span class="owner-side-icon"><i class="fas fa-clock-rotate-left"></i></span>
+                <span class="owner-side-label">Lịch sử đơn</span>
+            </a>
+        </div>
+
+        <div class="owner-nav-group">
+            <div class="owner-nav-heading">Thực đơn &amp; Bếp</div>
+            <a asp-controller="Owner" asp-action="Menu"
+               class="owner-side-link @(active == "menu" ? "is-active" : null)"
+               aria-current="@(active == "menu" ? "page" : null)">
+                <span class="owner-side-icon"><i class="fas fa-utensils"></i></span>
+                <span class="owner-side-label">Thực đơn</span>
+                @if (Model.SoldOutCount > 0)
+                {
+                    <span class="owner-side-badge is-warn" title="@Model.SoldOutCount món đang hết">@Model.SoldOutCount</span>
+                }
+            </a>
+            <a asp-controller="Owner" asp-action="BulkCreateMenuItems"
+               class="owner-side-link @(active == "bulk" ? "is-active" : null)"
+               aria-current="@(active == "bulk" ? "page" : null)">
+                <span class="owner-side-icon"><i class="fas fa-layer-group"></i></span>
+                <span class="owner-side-label">Đăng nhiều món</span>
+            </a>
+            <a asp-controller="Owner" asp-action="Categories"
+               class="owner-side-link @(active == "categories" ? "is-active" : null)"
+               aria-current="@(active == "categories" ? "page" : null)">
+                <span class="owner-side-icon"><i class="fas fa-folder-tree"></i></span>
+                <span class="owner-side-label">Danh mục</span>
+                @if (Model.CategoryCount > 0)
+                {
+                    <span class="owner-side-count">@Model.CategoryCount</span>
+                }
+            </a>
+            <a asp-controller="Owner" asp-action="Vouchers"
+               class="owner-side-link @(active == "vouchers" ? "is-active" : null)"
+               aria-current="@(active == "vouchers" ? "page" : null)">
+                <span class="owner-side-icon"><i class="fas fa-ticket-alt"></i></span>
+                <span class="owner-side-label">Mã giảm giá</span>
+            </a>
+        </div>
+
+        <div class="owner-nav-group">
+            <div class="owner-nav-heading">Uy tín &amp; Cài đặt</div>
+            <a asp-controller="Owner" asp-action="PartnerHub"
+               class="owner-side-link @(active == "partner" ? "is-active" : null)"
+               aria-current="@(active == "partner" ? "page" : null)">
+                <span class="owner-side-icon"><i class="fas fa-award"></i></span>
+                <span class="owner-side-label">Kiểm định &amp; Đối tác</span>
+            </a>
+            <a asp-controller="Owner" asp-action="Certification"
+               class="owner-side-link @(active == "cert" ? "is-active" : null)"
+               aria-current="@(active == "cert" ? "page" : null)">
+                <span class="owner-side-icon"><i class="fas fa-shield-alt"></i></span>
+                <span class="owner-side-label">Chứng nhận</span>
+                @if (Model.CertificationStatus == VerificationStatus.Verified)
+                {
+                    <span class="owner-cert-dot is-verified" title="Đã xác minh"></span>
+                }
+                else if (Model.CertificationStatus == VerificationStatus.Pending)
+                {
+                    <span class="owner-cert-dot is-pending" title="Đang chờ duyệt"></span>
+                }
+                else if (Model.CertificationStatus == VerificationStatus.Rejected)
+                {
+                    <span class="owner-cert-dot is-rejected" title="Cần bổ sung hồ sơ"></span>
+                }
+            </a>
+            <a asp-controller="Owner" asp-action="Profile"
+               class="owner-side-link @(active == "profile" ? "is-active" : null)"
+               aria-current="@(active == "profile" ? "page" : null)">
+                <span class="owner-side-icon"><i class="fas fa-store"></i></span>
+                <span class="owner-side-label">Hồ sơ quán</span>
+            </a>
+        </div>
+    </nav>
+
+    <!-- Footer Utilities -->
+    <div class="owner-sidebar-footer">
+        <div class="owner-account-strip">
+            <a asp-controller="Account" asp-action="Manage" class="owner-account-user text-decoration-none min-w-0">
+                <span class="owner-user-avatar">@Model.OwnerDisplayName.Substring(0, 1).ToUpper()</span>
+                <span class="min-w-0">
+                    <span class="d-block owner-user-name text-truncate">@Model.OwnerDisplayName</span>
+                    <span class="d-block owner-user-role">Chủ nhà hàng</span>
+                </span>
+            </a>
+            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                <button type="submit" class="owner-logout-btn" title="Đăng xuất" aria-label="Đăng xuất">
+                    <i class="fas fa-right-from-bracket"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,11 +1,14 @@
 using FoodOrder.Data;
+using FoodOrder.Hubs;
 using FoodOrder.Models.Cart;
 using FoodOrder.Models.Entities;
 using FoodOrder.Models.Enums;
 using FoodOrder.Models.ViewModels;
+using FoodOrder.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 
@@ -20,12 +23,24 @@ namespace FoodOrder.Controllers
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ILogger<DriverController> _logger;
+        private readonly IHubContext<OrderTrackingHub> _hub;
+        private readonly IDriverDispatchService _dispatchService;
+        private readonly IEmailNotificationService _emailService;
 
-        public DriverController(ApplicationDbContext context, UserManager<ApplicationUser> userManager, ILogger<DriverController> logger)
+        public DriverController(
+            ApplicationDbContext context,
+            UserManager<ApplicationUser> userManager,
+            ILogger<DriverController> logger,
+            IHubContext<OrderTrackingHub> hub,
+            IDriverDispatchService dispatchService,
+            IEmailNotificationService emailService)
         {
             _context = context;
             _userManager = userManager;
             _logger = logger;
+            _hub = hub;
+            _dispatchService = dispatchService;
+            _emailService = emailService;
         }
 
         private sealed record CurrentDriverInfo(
@@ -388,6 +403,12 @@ namespace FoodOrder.Controllers
                     o.SubTotal,
                     o.DeliveryFee,
                     o.DiscountAmount,
+                    RestLat = o.Restaurant.Latitude,
+                    RestLng = o.Restaurant.Longitude,
+                    o.DeliveryLatitude,
+                    o.DeliveryLongitude,
+                    DriverLat = o.Driver != null ? o.Driver.CurrentLatitude : null,
+                    DriverLng = o.Driver != null ? o.Driver.CurrentLongitude : null,
                     Items = o.OrderItems.Select(i => new
                     {
                         i.MenuItem.Name,
@@ -409,6 +430,12 @@ namespace FoodOrder.Controllers
                 DiscountAmount = raw.DiscountAmount,
                 IsMine = raw.Card.DriverId == driver.Id,
                 DriverIsAvailable = driver.IsAvailable,
+                RestaurantLatitude = raw.RestLat != 0 ? raw.RestLat : 10.7769,
+                RestaurantLongitude = raw.RestLng != 0 ? raw.RestLng : 106.7009,
+                DeliveryLatitude = raw.DeliveryLatitude != 0 ? raw.DeliveryLatitude : 10.7825,
+                DeliveryLongitude = raw.DeliveryLongitude != 0 ? raw.DeliveryLongitude : 106.6958,
+                DriverLatitude = raw.DriverLat,
+                DriverLongitude = raw.DriverLng,
                 Items = raw.Items.Select(i => new DriverOrderItemViewModel
                 {
                     Name = i.Name,
@@ -495,6 +522,20 @@ namespace FoodOrder.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeclineDispatch(int id)
+        {
+            var driver = await GetCurrentDriverAsync();
+            if (driver == null) return await NotApprovedAsync();
+
+            var next = await _dispatchService.OfferToNearestDriverAsync(id, declinedDriverId: driver.Id);
+            TempData["Success"] = next.Offered
+                ? $"Đã từ chối lời mời nhận đơn. Hệ thống đã chuyển điều phối sang tài xế gần kế tiếp."
+                : "Đã từ chối lời mời nhận đơn. Đơn được đưa về danh sách chờ nhận.";
+            return RedirectToAction(nameof(AvailableOrders));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> ReleaseOrder(int id)
         {
             var driver = await GetCurrentDriverAsync();
@@ -566,17 +607,27 @@ namespace FoodOrder.Controllers
                 {
                     var orderInfo = await _context.Orders.AsNoTracking()
                         .Where(o => o.Id == id)
-                        .Select(o => new { o.OrderCode, o.CustomerId, OwnerId = o.Restaurant.OwnerId })
+                        .Select(o => new
+                        {
+                            o.OrderCode,
+                            o.CustomerId,
+                            CustomerEmail = o.Customer.Email,
+                            CustomerName = o.Customer.FullName,
+                            RestaurantName = o.Restaurant.Name,
+                            o.TotalAmount,
+                            OwnerId = o.Restaurant.OwnerId
+                        })
                         .FirstOrDefaultAsync();
                     if (orderInfo != null)
                     {
+                        var custNote = new Notification
+                        {
+                            UserId = orderInfo.CustomerId,
+                            Title = "Đơn hàng đang được giao",
+                            Message = $"Tài xế {driver.FullName} đã lấy hàng và đang giao đơn {orderInfo.OrderCode} đến bạn."
+                        };
                         _context.Notifications.AddRange(
-                            new Notification
-                            {
-                                UserId = orderInfo.CustomerId,
-                                Title = "Đơn hàng đang được giao",
-                                Message = $"Tài xế {driver.FullName} đã lấy hàng và đang giao đơn {orderInfo.OrderCode} đến bạn."
-                            },
+                            custNote,
                             new Notification
                             {
                                 UserId = orderInfo.OwnerId,
@@ -584,6 +635,10 @@ namespace FoodOrder.Controllers
                                 Message = $"Tài xế {driver.FullName} đã lấy món và bắt đầu giao đơn {orderInfo.OrderCode}."
                             });
                         await _context.SaveChangesAsync();
+
+                        await _hub.Clients.Group($"order-{id}").SendAsync("OrderStatusChanged", new { orderId = id, orderCode = orderInfo.OrderCode, status = "Delivering", statusLabel = OrderStatus.Delivering.GetDisplayName() });
+                        await _hub.Clients.Group($"user-{orderInfo.CustomerId}").SendAsync("NotificationReceived", new { title = custNote.Title, message = custNote.Message, createdAt = DateTime.Now.ToString("HH:mm dd/MM") });
+                        await _emailService.SendOrderStatusEmailAsync(orderInfo.CustomerEmail, orderInfo.CustomerName, orderInfo.OrderCode, orderInfo.RestaurantName, OrderStatus.Delivering, orderInfo.TotalAmount, $"Tài xế {driver.FullName} ({driver.LicensePlate}) đang trên đường giao món tới bạn.");
                     }
 
                     TempData["Success"] = "Đã bắt đầu giao hàng.";
@@ -633,6 +688,9 @@ namespace FoodOrder.Controllers
                             o.PaymentMethod,
                             o.TotalAmount,
                             o.CustomerId,
+                            CustomerEmail = o.Customer.Email,
+                            CustomerName = o.Customer.FullName,
+                            RestaurantName = o.Restaurant.Name,
                             OwnerId = o.Restaurant.OwnerId
                         })
                         .FirstAsync();
@@ -643,13 +701,14 @@ namespace FoodOrder.Controllers
                         .ExecuteUpdateAsync(s => s
                             .SetProperty(d => d.WalletBalance, d => d.WalletBalance + orderInfo.DeliveryFee));
 
+                    var deliveredNote = new Notification
+                    {
+                        UserId = orderInfo.CustomerId,
+                        Title = "Đơn hàng đã giao thành công",
+                        Message = $"Đơn {orderInfo.OrderCode} đã được giao thành công. Bạn có thể đánh giá nhà hàng và tài xế ngay bây giờ!"
+                    };
                     _context.Notifications.AddRange(
-                        new Notification
-                        {
-                            UserId = orderInfo.CustomerId,
-                            Title = "Đơn hàng đã giao thành công",
-                            Message = $"Đơn {orderInfo.OrderCode} đã được giao thành công. Bạn có thể đánh giá nhà hàng và tài xế ngay bây giờ!"
-                        },
+                        deliveredNote,
                         new Notification
                         {
                             UserId = orderInfo.OwnerId,
@@ -658,6 +717,10 @@ namespace FoodOrder.Controllers
                         });
                     await _context.SaveChangesAsync();
                     await tx.CommitAsync();
+
+                    await _hub.Clients.Group($"order-{id}").SendAsync("OrderStatusChanged", new { orderId = id, orderCode = orderInfo.OrderCode, status = "Delivered", statusLabel = OrderStatus.Delivered.GetDisplayName() });
+                    await _hub.Clients.Group($"user-{orderInfo.CustomerId}").SendAsync("NotificationReceived", new { title = deliveredNote.Title, message = deliveredNote.Message, createdAt = DateTime.Now.ToString("HH:mm dd/MM") });
+                    await _emailService.SendOrderStatusEmailAsync(orderInfo.CustomerEmail, orderInfo.CustomerName, orderInfo.OrderCode, orderInfo.RestaurantName, OrderStatus.Delivered, orderInfo.TotalAmount, "Chúc bạn ngon miệng! Bạn có thể vào trang chi tiết đơn để đánh giá nhà hàng và tài xế.");
 
                     var codText = orderInfo.PaymentMethod == PaymentMethod.CashOnDelivery
                         ? $" Đã xác nhận thu tiền COD {orderInfo.TotalAmount:N0} đ."

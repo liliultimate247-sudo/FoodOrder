@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/FoodOrder.styles.css" asp-append-version="true" />
 </head>
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100" data-authenticated="@(User.Identity?.IsAuthenticated == true ? "true" : "false")">
     <!-- Shared Header (Topbar + Sticky Navbar + Search Overlay + Favorites Drawer) -->
     <partial name="_Header" />
 
@@ -91,9 +91,6 @@
     @if (isFullWidth)
     {
         <main role="main" class="flex-grow-1 fo-page-enter">
-            <div class="container">
-                <partial name="_StatusMessage" />
-            </div>
             @RenderBody()
         </main>
     }
@@ -101,7 +98,6 @@
     {
         <div class="container flex-grow-1 py-4">
             <main role="main" class="fo-page-enter">
-                <partial name="_StatusMessage" />
                 @RenderBody()
             </main>
         </div>
@@ -114,6 +110,8 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/lib/sarab/js/aos.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="~/js/realtime.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

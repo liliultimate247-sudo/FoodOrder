@@ -1,255 +1,537 @@
 @model Order
 @{
     ViewData["Title"] = "Đơn hàng " + Model.OrderCode;
-    var steps = new[] { OrderStatus.Placed, OrderStatus.Accepted, OrderStatus.Preparing, OrderStatus.Delivering, OrderStatus.Delivered };
-    var currentIndex = Array.IndexOf(steps, Model.Status);
+    ViewData["FullWidth"] = true;
+
+    var steps = new (OrderStatus Status, string Label, string Icon, DateTime? Timestamp)[]
+    {
+        (OrderStatus.Placed, "Đã đặt đơn", "fa-receipt", Model.CreatedAt),
+        (OrderStatus.Accepted, "Quán đã nhận", "fa-thumbs-up", Model.Status >= OrderStatus.Accepted && Model.Status != OrderStatus.Cancelled ? Model.UpdatedAt : null),
+        (OrderStatus.Preparing, "Đang chuẩn bị", "fa-fire", null),
+        (OrderStatus.Delivering, "Đang giao hàng", "fa-motorcycle", Model.DriverAssignedAt),
+        (OrderStatus.Delivered, "Đã giao xong", "fa-check", Model.DeliveredAt)
+    };
+    var currentIndex = Array.FindIndex(steps, s => s.Status == Model.Status);
+    var progressPct = currentIndex >= 0 ? currentIndex * 25 : 0;
+
     var canPayAgain = Model.PaymentMethod == PaymentMethod.OnlineSandbox
                       && Model.Status != OrderStatus.Cancelled
                       && (Model.PaymentStatus == PaymentStatus.Pending || Model.PaymentStatus == PaymentStatus.Failed);
+
+    var (stClass, stIcon) = Model.Status switch
+    {
+        OrderStatus.Placed => ("st-placed", "fa-clock"),
+        OrderStatus.Accepted => ("st-accepted", "fa-thumbs-up"),
+        OrderStatus.Preparing => ("st-preparing", "fa-fire"),
+        OrderStatus.Delivering => ("st-delivering", "fa-motorcycle"),
+        OrderStatus.Delivered => ("st-delivered", "fa-check-circle"),
+        OrderStatus.Cancelled => ("st-cancelled", "fa-ban"),
+        _ => ("st-placed", "fa-circle")
+    };
+    var isLiveOrder = Model.Status is OrderStatus.Placed or OrderStatus.Accepted or OrderStatus.Preparing or OrderStatus.Delivering;
 }
 
-<nav aria-label="breadcrumb" class="mb-3">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item">
-            <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-brand">Trang chủ</a>
-        </li>
-        <li class="breadcrumb-item">
-            <a asp-action="Index" class="text-decoration-none text-brand">Đơn hàng của tôi</a>
-        </li>
-        <li class="breadcrumb-item active" aria-current="page">@Model.OrderCode</li>
-    </ol>
-</nav>
-
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-    <div>
-        <h1 class="h3 fw-bold mb-1">Đơn hàng @Model.OrderCode</h1>
-        <div class="text-muted small">Đặt lúc @Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
-    </div>
-    <div class="fs-5">@Html.DisplayFor(m => m.Status)</div>
-</div>
-
-<!-- Trạng thái hiện tại -->
-<section class="card border-0 shadow-sm rounded-4 p-4 mb-4">
-    @if (Model.Status == OrderStatus.Cancelled)
-    {
-        <div class="text-center py-2">
-            <h2 class="h5 fw-bold text-danger mb-1">Đơn hàng đã bị hủy</h2>
-            @if (Model.UpdatedAt.HasValue)
-            {
-                <p class="small text-muted mb-0">Lúc @Model.UpdatedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
-            }
-        </div>
-    }
-    else
-    {
-        <ol class="order-progress list-unstyled d-flex justify-content-between mb-0">
-            @for (var i = 0; i < steps.Length; i++)
-            {
-                var state = i < currentIndex ? "done" : i == currentIndex ? "current" : "";
-                <li class="order-step @state" aria-current="@(i == currentIndex ? "step" : null)">
-                    <span class="order-step-dot">@(i < currentIndex ? "✓" : (i + 1).ToString())</span>
-                    <span class="order-step-label small">@steps[i].GetDisplayName()</span>
-                </li>
-            }
-        </ol>
-        @if (Model.Status == OrderStatus.Placed)
-        {
-            <p class="small text-muted text-center mt-3 mb-0">Đang chờ nhà hàng xác nhận. Bạn có thể hủy đơn trước khi quán nhận.</p>
-        }
-    }
-</section>
-
-<div class="row g-4">
-    <!-- Món đã đặt -->
-    <div class="col-lg-7">
-        <section class="card border-0 shadow-sm rounded-4">
-            <div class="card-header bg-white border-bottom p-3 rounded-top-4">
-                <h2 class="h6 fw-bold mb-0">
-                    Món đã đặt từ
-                    <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@Model.RestaurantId"
-                       class="text-brand text-decoration-none">@Model.Restaurant.Name</a>
-                </h2>
-            </div>
-            <ul class="list-group list-group-flush">
-                @foreach (var item in Model.OrderItems)
-                {
-                    var options = FoodOrder.Models.Cart.CartItemOption.FromJson(item.SelectedOptionsJson);
-                    <li class="list-group-item p-3 d-flex justify-content-between gap-3">
-                        <div>
-                            <div class="fw-semibold">@item.Quantity × @item.MenuItem.Name</div>
-                            @if (options.Any())
-                            {
-                                <div class="small text-muted">Tùy chọn: @string.Join(", ", options.Select(o => o.Name))</div>
-                            }
-                            @if (!string.IsNullOrEmpty(item.Note))
-                            {
-                                <div class="small text-muted fst-italic">Ghi chú: @item.Note</div>
-                            }
-                            <div class="small text-muted">@item.UnitPrice.ToString("N0") đ / phần</div>
+<section class="fo-co-page py-4 py-md-5">
+    <div class="container" style="max-width: 1120px;">
+        <!-- Top Back & Header Banner -->
+        <div class="fo-co-hero mb-4">
+            <div class="position-relative" style="z-index:2;">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                    <div class="d-flex align-items-center gap-3 min-w-0">
+                        <a asp-action="Index" class="fo-co-back-btn" title="Quay lại danh sách đơn">
+                            <i class="fas fa-arrow-left"></i>
+                        </a>
+                        <div class="min-w-0">
+                            <div class="fo-co-crumb mb-1">
+                                <a asp-controller="Home" asp-action="Index">Trang chủ</a>
+                                <i class="fas fa-chevron-right mx-2 opacity-50" style="font-size:0.62rem;"></i>
+                                <a asp-action="Index">Đơn hàng của tôi</a>
+                                <i class="fas fa-chevron-right mx-2 opacity-50" style="font-size:0.62rem;"></i>
+                                <span>#@Model.OrderCode</span>
+                            </div>
+                            <h1 class="fo-co-title mb-0">Đơn #@Model.OrderCode</h1>
+                            <div class="small text-muted mt-1">
+                                Đặt lúc <strong>@Model.CreatedAt.ToLocalTime().ToString("HH:mm · dd/MM/yyyy")</strong>
+                                tại <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@Model.RestaurantId" class="text-brand fw-semibold text-decoration-none">@Model.Restaurant.Name</a>
+                            </div>
                         </div>
-                        <div class="fw-semibold text-nowrap">@((item.UnitPrice * item.Quantity).ToString("N0")) đ</div>
-                    </li>
-                }
-            </ul>
-            <div class="card-body border-top small">
-                <div class="d-flex justify-content-between mb-1">
-                    <span class="text-muted">Tạm tính</span><span>@Model.SubTotal.ToString("N0") đ</span>
-                </div>
-                <div class="d-flex justify-content-between mb-1">
-                    <span class="text-muted">Phí giao hàng</span><span>@Model.DeliveryFee.ToString("N0") đ</span>
-                </div>
-                @if (Model.DiscountAmount > 0)
-                {
-                    <div class="d-flex justify-content-between mb-1">
-                        <span class="text-muted">Giảm giá</span><span class="text-success">-@Model.DiscountAmount.ToString("N0") đ</span>
                     </div>
-                }
-                <hr class="my-2" />
-                <div class="d-flex justify-content-between align-items-center">
-                    <span class="fw-bold">Tổng cộng</span>
-                    <span class="fs-5 fw-bold text-brand">@Model.TotalAmount.ToString("N0") đ</span>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="fo-co-status-pill @stClass px-3 py-2" style="font-size:0.84rem;">
+                            @if (isLiveOrder)
+                            {
+                                <span class="fo-co-pulse-dot"></span>
+                            }
+                            else
+                            {
+                                <i class="fas @stIcon"></i>
+                            }
+                            <span>@Model.Status.GetDisplayName()</span>
+                        </span>
+                        <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@Model.RestaurantId"
+                           class="btn btn-sm btn-outline-brand rounded-pill px-3 py-2 fw-semibold bg-white">
+                            <i class="fas fa-redo me-1"></i>Đặt lại quán này
+                        </a>
+                    </div>
                 </div>
             </div>
-        </section>
-    </div>
-
-    <!-- Giao hàng & thanh toán -->
-    <div class="col-lg-5">
-        <section class="card border-0 shadow-sm rounded-4 p-4 mb-4">
-            <h2 class="h6 fw-bold mb-3">Giao hàng</h2>
-            <dl class="small mb-0">
-                <dt class="text-muted fw-normal">Địa chỉ</dt>
-                <dd>@Model.DeliveryAddress</dd>
-                @if (!string.IsNullOrEmpty(Model.Note))
-                {
-                    <dt class="text-muted fw-normal">Ghi chú</dt>
-                    <dd>@Model.Note</dd>
-                }
-                <dt class="text-muted fw-normal">Tài xế</dt>
-                <dd class="mb-0">
-                    @if (Model.Driver != null)
-                    {
-                        @Model.Driver.User.FullName <span class="text-muted">(@Model.Driver.LicensePlate)</span>
-                    }
-                    else
-                    {
-                        <span class="text-muted">Chưa có tài xế nhận đơn</span>
-                    }
-                </dd>
-            </dl>
-        </section>
-
-        <section class="card border-0 shadow-sm rounded-4 p-4">
-            <h2 class="h6 fw-bold mb-3">Thanh toán</h2>
-            <dl class="small mb-3">
-                <dt class="text-muted fw-normal">Phương thức</dt>
-                <dd>@Model.PaymentMethod.GetDisplayName()</dd>
-                <dt class="text-muted fw-normal">Trạng thái</dt>
-                <dd class="mb-0">@Html.DisplayFor(m => m.PaymentStatus)</dd>
-            </dl>
-
-            <div class="d-grid gap-2">
-                @if (canPayAgain)
-                {
-                    <a asp-controller="Checkout" asp-action="SandboxPayment" asp-route-id="@Model.Id" class="btn btn-brand">
-                        @(Model.PaymentStatus == PaymentStatus.Failed ? "Thanh toán lại" : "Thanh toán ngay")
-                    </a>
-                }
-                @if (Model.Status == OrderStatus.Placed)
-                {
-                    <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-grid"
-                          onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn này?');">
-                        <button type="submit" class="btn btn-outline-danger">Hủy đơn hàng</button>
-                    </form>
-                }
-            </div>
-        </section>
-    </div>
-</div>
-
-
-@if (Model.Status == OrderStatus.Delivered)
-{
-    var restaurantReview = Model.Reviews.FirstOrDefault(r => r.RestaurantId != null);
-    var driverReview = Model.Reviews.FirstOrDefault(r => r.DriverId != null);
-    <div class="row g-4 mt-1">
-        <div class="col-lg-6">
-            <section class="card border-0 shadow-sm rounded-4 h-100">
-                <div class="card-body p-4">
-                    <h2 class="h6 fw-bold mb-3">Đánh giá nhà hàng (@Model.Restaurant.Name)</h2>
-                    @if (restaurantReview != null)
-                    {
-                        <div class="bg-light rounded-3 p-3 small">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="badge bg-warning text-dark">@restaurantReview.Rating ★</span>
-                                <span class="text-muted">@restaurantReview.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
-                            </div>
-                            <p class="mb-0">@(string.IsNullOrWhiteSpace(restaurantReview.Comment) ? "Bạn đã gửi đánh giá cho nhà hàng." : restaurantReview.Comment)</p>
-                        </div>
-                    }
-                    else
-                    {
-                        <form asp-action="Review" asp-route-id="@Model.Id" method="post">
-                            <div class="mb-3">
-                                <label for="rating" class="form-label small fw-semibold">Số sao</label>
-                                <select id="rating" name="rating" class="form-select form-select-sm">
-                                    <option value="5">5 sao - Tuyệt vời</option>
-                                    <option value="4">4 sao - Hài lòng</option>
-                                    <option value="3">3 sao - Bình thường</option>
-                                    <option value="2">2 sao - Chưa tốt</option>
-                                    <option value="1">1 sao - Tệ</option>
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label for="comment" class="form-label small fw-semibold">Nhận xét</label>
-                                <input id="comment" name="comment" maxlength="500" class="form-control form-control-sm" placeholder="Chia sẻ trải nghiệm về món ăn, nhà hàng..." />
-                            </div>
-                            <button type="submit" class="btn btn-sm btn-brand px-4">Gửi đánh giá nhà hàng</button>
-                        </form>
-                    }
-                </div>
-            </section>
         </div>
 
-        @if (Model.Driver != null)
-        {
-            <div class="col-lg-6">
-                <section class="card border-0 shadow-sm rounded-4 h-100">
-                    <div class="card-body p-4">
-                        <h2 class="h6 fw-bold mb-3">Đánh giá tài xế (@Model.Driver.User.FullName)</h2>
-                        @if (driverReview != null)
+        <!-- Full 5-Step Sculpted Timeline Card -->
+        <section class="fo-co-surface p-4 mb-4">
+            @if (Model.Status == OrderStatus.Cancelled)
+            {
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 py-1">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="fo-co-cancel-ico"><i class="fas fa-ban"></i></div>
+                        <div>
+                            <h2 class="h5 fw-bold text-danger mb-1">Đơn hàng đã bị hủy</h2>
+                            <div class="small text-muted">
+                                @if (Model.UpdatedAt.HasValue)
+                                {
+                                    <span>Thời điểm hủy: <strong>@Model.UpdatedAt.Value.ToLocalTime().ToString("HH:mm · dd/MM/yyyy")</strong></span>
+                                }
+                                @if (Model.PaymentStatus == PaymentStatus.Refunded)
+                                {
+                                    <span class="ms-2 badge rounded-pill bg-warning-subtle text-warning-emphasis">Khoản thanh toán online đã được hoàn</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@Model.RestaurantId" class="btn btn-brand rounded-pill px-4 fw-semibold">
+                        Đặt lại đơn mới
+                    </a>
+                </div>
+            }
+            else
+            {
+                <div class="fo-co-full-tl">
+                    <div class="fo-co-full-track">
+                        <div class="fo-co-full-fill @(Model.Status == OrderStatus.Delivering ? "is-delivering" : null)" style="width: @progressPct%"></div>
+                    </div>
+                    @for (var i = 0; i < steps.Length; i++)
+                    {
+                        var state = i < currentIndex ? "is-done" : (i == currentIndex ? "is-current" : "");
+                        <div class="fo-co-full-step @state" aria-current="@(i == currentIndex ? "step" : null)">
+                            <div class="fo-co-full-dot">
+                                <i class="fas @(i < currentIndex ? "fa-check" : steps[i].Icon)"></i>
+                            </div>
+                            <div class="fo-co-full-lbl">@steps[i].Label</div>
+                            @if (steps[i].Timestamp.HasValue)
+                            {
+                                <div class="fo-co-full-time">@steps[i].Timestamp!.Value.ToLocalTime().ToString("HH:mm dd/MM")</div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="fo-co-tl-banner @stClass mt-4">
+                    <i class="fas @stIcon me-2"></i>
+                    @switch (Model.Status)
+                    {
+                        case OrderStatus.Placed:
+                            <span>Đang chờ <strong>@Model.Restaurant.Name</strong> xác nhận đơn. Bạn vẫn có thể hủy đơn miễn phí trước khi quán nhận.</span>
+                            break;
+                        case OrderStatus.Accepted:
+                            <span>Quán đã xác nhận đơn hàng và chuẩn bị chuyển xuống bếp chế biến.</span>
+                            break;
+                        case OrderStatus.Preparing:
+                            <span>Bếp đang chế biến món ăn nóng hổi và chờ tài xế đến lấy đơn.</span>
+                            break;
+                        case OrderStatus.Delivering:
+                            <span>
+                                @(Model.Driver != null
+                                    ? $"Tài xế {Model.Driver.User.FullName} ({Model.Driver.LicensePlate}) đang trên đường giao món tới địa chỉ của bạn!"
+                                    : "Đơn hàng đang trên đường giao tới bạn — vui lòng giữ điện thoại để nhận món!")
+                            </span>
+                            break;
+                        case OrderStatus.Delivered:
+                            <span>Đơn hàng đã giao thành công! Chúc bạn ngon miệng — đừng quên để lại đánh giá bên dưới nhé.</span>
+                            break;
+                    }
+                </div>
+            }
+        </section>
+
+        <!-- Main 2-Column Details Grid -->
+        <div class="row g-4 align-items-start">
+            <!-- Left: Visual Dish List + Receipt -->
+            <div class="col-lg-7">
+                <section class="fo-co-surface overflow-hidden">
+                    <div class="fo-co-surface-head">
+                        <div class="d-flex align-items-center gap-3 min-w-0">
+                            @if (!string.IsNullOrEmpty(Model.Restaurant.ImageUrl))
+                            {
+                                <img src="@Model.Restaurant.ImageUrl" alt="@Model.Restaurant.Name" class="fo-co-rest-thumb" style="width:44px;height:44px;" />
+                            }
+                            <div class="min-w-0">
+                                <h2 class="h6 fw-bold mb-0 text-truncate">@Model.Restaurant.Name</h2>
+                                <div class="small text-muted">@Model.OrderItems.Sum(i => i.Quantity) phần món đã đặt</div>
+                            </div>
+                        </div>
+                        <a asp-controller="Restaurant" asp-action="Details" asp-route-id="@Model.RestaurantId"
+                           class="small fw-semibold text-brand text-decoration-none text-nowrap">
+                            Xem quán →
+                        </a>
+                    </div>
+
+                    <div class="p-3 p-md-4 vstack gap-3">
+                        @foreach (var item in Model.OrderItems)
                         {
-                            <div class="bg-light rounded-3 p-3 small">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="badge bg-warning text-dark">@driverReview.Rating ★</span>
-                                    <span class="text-muted">@driverReview.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                            var options = FoodOrder.Models.Cart.CartItemOption.FromJson(item.SelectedOptionsJson);
+                            <div class="fo-co-detail-item">
+                                @if (!string.IsNullOrEmpty(item.MenuItem.ImageUrl))
+                                {
+                                    <img src="@item.MenuItem.ImageUrl" alt="@item.MenuItem.Name" class="fo-co-detail-thumb" loading="lazy" />
+                                }
+                                else
+                                {
+                                    <div class="fo-co-detail-thumb fo-co-rest-fallback"><i class="fas fa-utensils"></i></div>
+                                }
+                                <div class="min-w-0 flex-grow-1">
+                                    <div class="fw-bold text-dark">
+                                        <span class="badge rounded-pill bg-brand me-1">@item.Quantity×</span>
+                                        @item.MenuItem.Name
+                                    </div>
+                                    @if (options.Any())
+                                    {
+                                        <div class="d-flex flex-wrap gap-1 mt-1">
+                                            @foreach (var opt in options)
+                                            {
+                                                <span class="badge rounded-pill bg-light text-secondary border fw-normal">@opt.Name</span>
+                                            }
+                                        </div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(item.Note))
+                                    {
+                                        <div class="small text-warning-emphasis fst-italic mt-1">“@item.Note”</div>
+                                    }
+                                    <div class="small text-muted mt-1">@item.UnitPrice.ToString("N0") đ / phần</div>
                                 </div>
-                                <p class="mb-0">@(string.IsNullOrWhiteSpace(driverReview.Comment) ? "Bạn đã gửi đánh giá cho tài xế." : driverReview.Comment)</p>
+                                <div class="fw-bold text-dark text-nowrap">@((item.UnitPrice * item.Quantity).ToString("N0")) đ</div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="fo-co-receipt-box">
+                        <div class="d-flex justify-content-between small mb-2">
+                            <span class="text-muted">Tạm tính món ăn</span>
+                            <span class="fw-semibold">@Model.SubTotal.ToString("N0") đ</span>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-2">
+                            <span class="text-muted">Phí giao hàng</span>
+                            <span class="fw-semibold">@Model.DeliveryFee.ToString("N0") đ</span>
+                        </div>
+                        @if (Model.DiscountAmount > 0)
+                        {
+                            <div class="d-flex justify-content-between small mb-2">
+                                <span class="text-muted">Ưu đãi / Voucher</span>
+                                <span class="text-success fw-bold">-@Model.DiscountAmount.ToString("N0") đ</span>
+                            </div>
+                        }
+                        <div class="d-flex justify-content-between align-items-center pt-3 mt-2 border-top">
+                            <span class="fw-bold fs-6">Tổng thanh toán</span>
+                            <span class="fs-4 fw-bold text-brand">@Model.TotalAmount.ToString("N0") đ</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Sticky: Route, Driver & Payment -->
+            <div class="col-lg-5 d-flex flex-column gap-3">
+                <!-- Delivery Route & Driver Card -->
+                <section class="fo-co-surface p-4">
+                    <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
+                        <span class="fo-co-sec-ico"><i class="fas fa-map-marker-alt"></i></span>
+                        Lộ trình &amp; Tài xế giao hàng
+                    </h2>
+
+                    <div class="fo-co-route mb-3">
+                        <div class="fo-co-route-row is-pickup">
+                            <div class="small text-muted">Điểm lấy món</div>
+                            <div class="fw-bold text-dark">@Model.Restaurant.Name</div>
+                            <div class="small text-muted">@Model.Restaurant.Address</div>
+                        </div>
+                        <div class="fo-co-route-row is-dropoff">
+                            <div class="small text-muted">Giao đến bạn</div>
+                            <div class="fw-bold text-dark">@Model.DeliveryAddress</div>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(Model.Note))
+                    {
+                        <div class="fo-co-note-box mb-3">
+                            <i class="fas fa-comment-dots me-1"></i><strong>Ghi chú đơn:</strong> @Model.Note
+                        </div>
+                    }
+
+                    <div class="fo-co-driver-card">
+                        @if (Model.Driver != null)
+                        {
+                            <div class="d-flex align-items-center justify-content-between gap-3">
+                                <div class="d-flex align-items-center gap-3 min-w-0">
+                                    <div class="fo-co-driver-avatar">@Model.Driver.User.FullName.Substring(0, 1).ToUpper()</div>
+                                    <div class="min-w-0">
+                                        <div class="small text-muted">Tài xế phụ trách</div>
+                                        <div class="fw-bold text-dark text-truncate">@Model.Driver.User.FullName</div>
+                                        <div class="small text-muted">@Model.Driver.VehicleType · <strong>@Model.Driver.LicensePlate</strong></div>
+                                    </div>
+                                </div>
+                                @if (!string.IsNullOrEmpty(Model.Driver.User.PhoneNumber))
+                                {
+                                    <a href="tel:@Model.Driver.User.PhoneNumber" class="btn btn-sm btn-brand rounded-pill px-3 flex-shrink-0">
+                                        <i class="fas fa-phone-alt me-1"></i>Gọi
+                                    </a>
+                                }
                             </div>
                         }
                         else
                         {
-                            <form asp-action="ReviewDriver" asp-route-id="@Model.Id" method="post">
-                                <div class="mb-3">
-                                    <label for="driverRating" class="form-label small fw-semibold">Số sao</label>
-                                    <select id="driverRating" name="driverRating" class="form-select form-select-sm">
-                                        <option value="5">5 sao - Giao nhanh, nhiệt tình</option>
-                                        <option value="4">4 sao - Hài lòng</option>
-                                        <option value="3">3 sao - Bình thường</option>
-                                        <option value="2">2 sao - Chưa tốt</option>
-                                        <option value="1">1 sao - Tệ</option>
-                                    </select>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="driverComment" class="form-label small fw-semibold">Nhận xét</label>
-                                    <input id="driverComment" name="driverComment" maxlength="500" class="form-control form-control-sm" placeholder="Chia sẻ trải nghiệm giao hàng của tài xế..." />
-                                </div>
-                                <button type="submit" class="btn btn-sm btn-brand px-4">Gửi đánh giá tài xế</button>
+                            <div class="d-flex align-items-center gap-2 small text-muted">
+                                <i class="fas fa-motorcycle opacity-50 fs-5"></i>
+                                <span>Đang tìm tài xế gần quán để nhận đơn của bạn...</span>
+                            </div>
+                        }
+                    </div>
+
+                    @if (Model.Status != OrderStatus.Cancelled)
+                    {
+                        <div class="mt-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small fw-bold text-dark"><i class="fas fa-map text-brand me-1"></i>Bản đồ theo dõi trực tiếp</span>
+                                <span id="foTrackTimestamp" class="badge rounded-pill bg-light text-muted border" style="font-size:0.7rem;">
+                                    @(Model.Driver?.LastLocationUpdate.HasValue == true
+                                        ? $"Cập nhật {Model.Driver.LastLocationUpdate.Value.ToLocalTime():HH:mm:ss}"
+                                        : "Đang kết nối SignalR...")
+                                </span>
+                            </div>
+                            <div id="foCustomerLiveMap" style="height:240px;border-radius:14px;overflow:hidden;border:1px solid rgba(168,118,74,0.2);"></div>
+                        </div>
+                    }
+                </section>
+
+                <!-- Payment & Actions Card -->
+                <section class="fo-co-surface p-4">
+                    <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
+                        <span class="fo-co-sec-ico"><i class="fas fa-wallet"></i></span>
+                        Thanh toán &amp; Thao tác
+                    </h2>
+
+                    <div class="d-flex justify-content-between align-items-center small mb-2">
+                        <span class="text-muted">Phương thức</span>
+                        <span class="fw-semibold text-dark">@Model.PaymentMethod.GetDisplayName()</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center small mb-3">
+                        <span class="text-muted">Trạng thái</span>
+                        <span class="badge rounded-pill @(Model.PaymentStatus == PaymentStatus.Paid ? "bg-success-subtle text-success" : Model.PaymentStatus == PaymentStatus.Failed ? "bg-danger-subtle text-danger" : "bg-warning-subtle text-warning-emphasis") px-3 py-1">
+                            @Model.PaymentStatus.GetDisplayName()
+                        </span>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        @if (canPayAgain)
+                        {
+                            <a asp-controller="Checkout" asp-action="SandboxPayment" asp-route-id="@Model.Id" class="btn btn-brand rounded-pill py-2 fw-semibold">
+                                <i class="fas fa-credit-card me-2"></i>@(Model.PaymentStatus == PaymentStatus.Failed ? "Thanh toán lại ngay" : "Thanh toán ngay")
+                            </a>
+                        }
+                        @if (Model.Status == OrderStatus.Placed)
+                        {
+                            <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-grid"
+                                  onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn @Model.OrderCode?');">
+                                <button type="submit" class="btn btn-outline-danger rounded-pill py-2 fw-semibold">
+                                    <i class="fas fa-times-circle me-1"></i>Hủy đơn hàng
+                                </button>
                             </form>
                         }
+                        <a asp-action="Index" class="btn btn-outline-secondary rounded-pill py-2 fw-semibold">
+                            ← Quay lại Đơn hàng của tôi
+                        </a>
                     </div>
                 </section>
             </div>
+        </div>
+
+        <!-- Interactive Star Review Section (Delivered Orders) -->
+        @if (Model.Status == OrderStatus.Delivered)
+        {
+            var restaurantReview = Model.Reviews.FirstOrDefault(r => r.RestaurantId != null);
+            var driverReview = Model.Reviews.FirstOrDefault(r => r.DriverId != null);
+            <div class="row g-4 mt-2" id="review-section">
+                <div class="col-lg-6">
+                    <section class="fo-co-surface p-4 h-100">
+                        <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
+                            <span class="fo-co-sec-ico"><i class="fas fa-store"></i></span>
+                            Đánh giá nhà hàng (@Model.Restaurant.Name)
+                        </h2>
+                        @if (restaurantReview != null)
+                        {
+                            <div class="fo-co-reviewed-box">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div class="text-warning">
+                                        @for (int s = 1; s <= 5; s++)
+                                        {
+                                            <i class="@(s <= restaurantReview.Rating ? "fas" : "far") fa-star"></i>
+                                        }
+                                        <span class="ms-1 fw-bold text-dark small">@restaurantReview.Rating/5</span>
+                                    </div>
+                                    <span class="small text-muted">@restaurantReview.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                                </div>
+                                <p class="small mb-0 text-dark">@(string.IsNullOrWhiteSpace(restaurantReview.Comment) ? "Cảm ơn bạn đã gửi đánh giá cho nhà hàng!" : restaurantReview.Comment)</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <form asp-action="Review" asp-route-id="@Model.Id" method="post">
+                                <input type="hidden" name="rating" id="restRatingInput" value="5" />
+                                <div class="mb-3">
+                                    <div class="small text-muted mb-1">Chạm vào sao để đánh giá chất lượng món</div>
+                                    <div class="fo-star-picker" data-target="restRatingInput" data-label="restRatingLabel">
+                                        @for (int s = 1; s <= 5; s++)
+                                        {
+                                            <button type="button" class="fo-star-btn is-lit" data-val="@s" aria-label="@s sao"><i class="fas fa-star"></i></button>
+                                        }
+                                        <span id="restRatingLabel" class="small fw-bold text-brand ms-2">Tuyệt vời!</span>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <input id="comment" name="comment" maxlength="500" class="form-control rounded-3" placeholder="Chia sẻ cảm nhận về hương vị, đóng gói..." />
+                                </div>
+                                <button type="submit" class="btn btn-brand rounded-pill px-4 fw-semibold">Gửi đánh giá nhà hàng</button>
+                            </form>
+                        }
+                    </section>
+                </div>
+
+                @if (Model.Driver != null)
+                {
+                    <div class="col-lg-6">
+                        <section class="fo-co-surface p-4 h-100">
+                            <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
+                                <span class="fo-co-sec-ico"><i class="fas fa-motorcycle"></i></span>
+                                Đánh giá tài xế (@Model.Driver.User.FullName)
+                            </h2>
+                            @if (driverReview != null)
+                            {
+                                <div class="fo-co-reviewed-box">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <div class="text-warning">
+                                            @for (int s = 1; s <= 5; s++)
+                                            {
+                                                <i class="@(s <= driverReview.Rating ? "fas" : "far") fa-star"></i>
+                                            }
+                                            <span class="ms-1 fw-bold text-dark small">@driverReview.Rating/5</span>
+                                        </div>
+                                        <span class="small text-muted">@driverReview.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                                    </div>
+                                    <p class="small mb-0 text-dark">@(string.IsNullOrWhiteSpace(driverReview.Comment) ? "Cảm ơn bạn đã gửi đánh giá cho tài xế!" : driverReview.Comment)</p>
+                                </div>
+                            }
+                            else
+                            {
+                                <form asp-action="ReviewDriver" asp-route-id="@Model.Id" method="post">
+                                    <input type="hidden" name="driverRating" id="driverRatingInput" value="5" />
+                                    <div class="mb-3">
+                                        <div class="small text-muted mb-1">Chạm vào sao để đánh giá thái độ &amp; tốc độ giao hàng</div>
+                                        <div class="fo-star-picker" data-target="driverRatingInput" data-label="driverRatingLabel">
+                                            @for (int s = 1; s <= 5; s++)
+                                            {
+                                                <button type="button" class="fo-star-btn is-lit" data-val="@s" aria-label="@s sao"><i class="fas fa-star"></i></button>
+                                            }
+                                            <span id="driverRatingLabel" class="small fw-bold text-brand ms-2">Giao nhanh, nhiệt tình!</span>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <input id="driverComment" name="driverComment" maxlength="500" class="form-control rounded-3" placeholder="Nhận xét về tài xế giao hàng..." />
+                                    </div>
+                                    <button type="submit" class="btn btn-brand rounded-pill px-4 fw-semibold">Gửi đánh giá tài xế</button>
+                                </form>
+                            }
+                        </section>
+                    </div>
+                }
+            </div>
         }
     </div>
+</section>
+
+@section Scripts {
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script>
+        (function () {
+            const labels = { 1: 'Cần cải thiện', 2: 'Chưa tốt', 3: 'Bình thường', 4: 'Hài lòng', 5: 'Tuyệt vời!' };
+            document.querySelectorAll('.fo-star-picker').forEach(picker => {
+                const input = document.getElementById(picker.dataset.target);
+                const labelEl = document.getElementById(picker.dataset.label);
+                const btns = picker.querySelectorAll('.fo-star-btn');
+                btns.forEach(btn => {
+                    btn.addEventListener('click', function () {
+                        const val = Number(this.dataset.val);
+                        if (input) input.value = val;
+                        if (labelEl) labelEl.textContent = labels[val] || '';
+                        btns.forEach(b => b.classList.toggle('is-lit', Number(b.dataset.val) <= val));
+                    });
+                });
+            });
+
+            // Live Leaflet Map + SignalR Tracking
+            const mapEl = document.getElementById('foCustomerLiveMap');
+            if (!mapEl || typeof L === 'undefined') return;
+
+            const orderId = @Model.Id;
+            const restLat = @(Model.Restaurant.Latitude != 0 ? Model.Restaurant.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture) : "10.7769");
+            const restLng = @(Model.Restaurant.Longitude != 0 ? Model.Restaurant.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture) : "106.7009");
+            const destLat = @(Model.DeliveryLatitude != 0 ? Model.DeliveryLatitude.ToString(System.Globalization.CultureInfo.InvariantCulture) : "10.7825");
+            const destLng = @(Model.DeliveryLongitude != 0 ? Model.DeliveryLongitude.ToString(System.Globalization.CultureInfo.InvariantCulture) : "106.6958");
+            const initDriverLat = @(Model.Driver?.CurrentLatitude.HasValue == true ? Model.Driver.CurrentLatitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null");
+            const initDriverLng = @(Model.Driver?.CurrentLongitude.HasValue == true ? Model.Driver.CurrentLongitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null");
+
+            const map = L.map(mapEl).setView([(restLat + destLat) / 2, (restLng + destLng) / 2], 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+
+            const restIcon = L.divIcon({ className: '', html: '<div style="width:28px;height:28px;border-radius:50%;background:#e8281a;color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.3);"><i class="fas fa-store" style="font-size:12px;"></i></div>', iconSize: [28, 28], iconAnchor: [14, 14] });
+            const destIcon = L.divIcon({ className: '', html: '<div style="width:28px;height:28px;border-radius:50%;background:#16a34a;color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.3);"><i class="fas fa-home" style="font-size:12px;"></i></div>', iconSize: [28, 28], iconAnchor: [14, 14] });
+            const driverIcon = L.divIcon({ className: '', html: '<div style="width:34px;height:34px;border-radius:50%;background:#7c3aed;color:#fff;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 4px 14px rgba(124,58,237,0.45);"><i class="fas fa-motorcycle" style="font-size:14px;"></i></div>', iconSize: [34, 34], iconAnchor: [17, 17] });
+
+            L.marker([restLat, restLng], { icon: restIcon }).addTo(map).bindPopup('<strong>Quán: @Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(Model.Restaurant.Name))</strong>');
+            L.marker([destLat, destLng], { icon: destIcon }).addTo(map).bindPopup('<strong>Điểm giao của bạn</strong>');
+            const routeLine = L.polyline([[restLat, restLng], [destLat, destLng]], { color: '#e8281a', weight: 3.5, dashArray: '8,8' }).addTo(map);
+            map.fitBounds(routeLine.getBounds().pad(0.25));
+
+            let driverMarker = null;
+            if (initDriverLat !== null && initDriverLng !== null) {
+                driverMarker = L.marker([initDriverLat, initDriverLng], { icon: driverIcon }).addTo(map).bindPopup('Tài xế đang giao hàng');
+            }
+
+            const tsEl = document.getElementById('foTrackTimestamp');
+            function subscribeOrder() {
+                if (window.FoodOrderRealtime) {
+                    window.FoodOrderRealtime.joinOrder(orderId);
+                    if (tsEl && tsEl.textContent.includes('Đang kết nối')) tsEl.textContent = 'Đang theo dõi trực tiếp';
+                }
+            }
+            window.addEventListener('fo:signalr-ready', subscribeOrder);
+            setTimeout(subscribeOrder, 900);
+
+            window.addEventListener('fo:driver-location', (e) => {
+                const d = e.detail;
+                if (!d || d.orderId !== orderId) return;
+                if (!driverMarker) {
+                    driverMarker = L.marker([d.lat, d.lng], { icon: driverIcon }).addTo(map).bindPopup('Tài xế đang di chuyển');
+                } else {
+                    driverMarker.setLatLng([d.lat, d.lng]);
+                }
+                map.panTo([d.lat, d.lng], { animate: true });
+                if (tsEl) tsEl.textContent = 'Vị trí live: ' + d.updatedAt;
+            });
+
+            window.addEventListener('fo:order-status-changed', (e) => {
+                if (e.detail && e.detail.orderId === orderId) {
+                    setTimeout(() => window.location.reload(), 900);
+                }
+            });
+        })();
+    </script>
 }

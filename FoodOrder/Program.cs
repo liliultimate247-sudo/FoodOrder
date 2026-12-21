@@ -1,10 +1,14 @@
 using FoodOrder.Data;
+using FoodOrder.Hubs;
 using FoodOrder.Models.Entities;
 using FoodOrder.Repositories;
 using FoodOrder.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using QuestPDF.Infrastructure;
+
+QuestPDF.Settings.License = LicenseType.Community;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -56,6 +60,10 @@ builder.Services.AddScoped<IMenuItemRepository, MenuItemRepository>();
 builder.Services.AddScoped<IRestaurantCertificationRepository, RestaurantCertificationRepository>();
 builder.Services.AddScoped<IMenuItemApprovalService, MenuItemApprovalService>();
 builder.Services.AddScoped<IRestaurantCertificationService, RestaurantCertificationService>();
+builder.Services.AddScoped<IEmailNotificationService, EmailNotificationService>();
+builder.Services.AddScoped<IDriverDispatchService, DriverDispatchService>();
+builder.Services.AddScoped<IReportExportService, ReportExportService>();
+builder.Services.AddSignalR();
 
 var app = builder.Build();
 
@@ -121,5 +129,7 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
+
+app.MapHub<OrderTrackingHub>("/hubs/tracking");
 
 app.Run();

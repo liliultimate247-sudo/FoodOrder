@@ -11,4 +11,6 @@ public class FoodDetailViewModel
     public List<Review> Reviews { get; set; } = new();
     public double AverageRating { get; set; }
     public int TotalReviews { get; set; }
+    public bool CanReview { get; set; }
+    public bool HasReviewed { get; set; }
 }

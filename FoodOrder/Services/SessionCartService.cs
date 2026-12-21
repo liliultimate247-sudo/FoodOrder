@@ -64,10 +64,12 @@ public class SessionCartService : ICartService
         foreach (var line in cart.Items.ToList())
         {
             if (!menuItems.TryGetValue(line.MenuItemId, out var menuItem)
+                || menuItem.IsDeleted
+                || menuItem.ApprovalStatus != FoodApprovalStatus.Approved
                 || menuItem.RestaurantId != cart.RestaurantId
                 || menuItem.Restaurant.Status != RestaurantStatus.Approved)
             {
-                warnings.Add($"\"{line.Name}\" không còn được bán nên đã bị xóa khỏi giỏ hàng.");
+                warnings.Add($"\"{line.Name}\" không còn được bán hoặc chưa được phê duyệt nên đã bị xóa khỏi giỏ hàng.");
                 cart.Remove(line.LineId);
                 changed = true;
                 continue;

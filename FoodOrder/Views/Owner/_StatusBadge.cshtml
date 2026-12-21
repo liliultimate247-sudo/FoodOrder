@@ -1,14 +1,17 @@
 @model OrderStatus
 @{
-    var css = Model switch
+    var (css, icon) = Model switch
     {
-        OrderStatus.Placed => "bg-secondary",
-        OrderStatus.Accepted => "bg-info text-dark",
-        OrderStatus.Preparing => "bg-warning text-dark",
-        OrderStatus.Delivering => "bg-primary",
-        OrderStatus.Delivered => "bg-success",
-        OrderStatus.Cancelled => "bg-danger",
-        _ => "bg-secondary"
+        OrderStatus.Placed => ("st-placed", "fa-bell"),
+        OrderStatus.Accepted => ("st-accepted", "fa-thumbs-up"),
+        OrderStatus.Preparing => ("st-preparing", "fa-fire"),
+        OrderStatus.Delivering => ("st-delivering", "fa-motorcycle"),
+        OrderStatus.Delivered => ("st-delivered", "fa-circle-check"),
+        OrderStatus.Cancelled => ("st-cancelled", "fa-ban"),
+        _ => ("st-placed", "fa-circle")
     };
 }
-<span class="badge rounded-pill @css">@Model.GetDisplayName()</span>
+<span class="owner-status-pill @css">
+    <i class="fas @icon" style="font-size:0.7rem;"></i>
+    @Model.GetDisplayName()
+</span>

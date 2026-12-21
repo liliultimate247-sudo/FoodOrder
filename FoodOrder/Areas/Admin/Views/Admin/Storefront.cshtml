@@ -1,0 +1,184 @@
+@model HomeSearchViewModel
+@{
+    ViewData["Title"] = "Trang chủ FoodOrder";
+    ViewData["AdminSubtitle"] = "Quan sát gian hàng công khai theo góc nhìn thực khách ngay trong Kênh Quản Trị";
+}
+
+<section class="admin-hero-card mb-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+            <span class="admin-hero-pill mb-2"><i class="fas fa-globe"></i> Chế độ xem Trang chủ công khai</span>
+            <h1 class="h4 fw-bold mb-1">Gian hàng các nhà hàng đang hoạt động trên FoodOrder</h1>
+            <p class="small text-muted mb-0" style="max-width: 660px;">
+                Kiểm tra trực tiếp hiển thị các quán đã duyệt, tình trạng mở cửa và thực đơn đang mở bán với khách hàng.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="MenuManagement" class="btn btn-brand rounded-pill px-3 fw-semibold">
+                <i class="fas fa-utensils me-1"></i>Quản lý thực đơn
+            </a>
+            <a asp-action="Dashboard" class="btn admin-hero-btn-light">
+                <i class="fas fa-chart-pie me-1"></i>Về Dashboard
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- Search & Filter Bar -->
+<div class="admin-surface mb-4">
+    <div class="admin-surface-header">
+        <h2 class="admin-surface-title">
+            <span class="admin-surface-title-icon"><i class="fas fa-search"></i></span>
+            Tìm kiếm nhà hàng &amp; món ăn công khai
+        </h2>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="Storefront" asp-route-searchTerm="@Model.SearchTerm" asp-route-district="@Model.Area" asp-route-isOpen="@Model.IsOpen"
+               class="admin-filter-chip @(string.IsNullOrEmpty(Model.CuisineType) ? "is-active" : null)">Tất cả</a>
+            @foreach (var cuisine in Model.AvailableCuisines)
+            {
+                <a asp-action="Storefront" asp-route-cuisineType="@cuisine" asp-route-searchTerm="@Model.SearchTerm" asp-route-district="@Model.Area" asp-route-isOpen="@Model.IsOpen"
+                   class="admin-filter-chip @(Model.CuisineType == cuisine ? "is-active" : null)">@cuisine</a>
+            }
+        </div>
+    </div>
+    <div class="admin-surface-body">
+        <form asp-action="Storefront" method="get" class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="searchTerm" class="form-label small fw-semibold text-muted">Từ khóa</label>
+                <input id="searchTerm" name="searchTerm" value="@Model.SearchTerm" class="form-control" placeholder="Tìm tên nhà hàng hoặc món ăn..." />
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="cuisineType" class="form-label small fw-semibold text-muted">Ẩm thực</label>
+                <select id="cuisineType" name="cuisineType" class="form-select">
+                    <option value="">Tất cả ẩm thực</option>
+                    @foreach (var c in Model.AvailableCuisines)
+                    {
+                        <option value="@c" selected="@(Model.CuisineType == c)">@c</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="district" class="form-label small fw-semibold text-muted">Khu vực</label>
+                <select id="district" name="district" class="form-select">
+                    <option value="">Tất cả</option>
+                    @foreach (var a in Model.AvailableAreas)
+                    {
+                        <option value="@a" selected="@(Model.Area == a)">@a</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-1">
+                <label for="isOpen" class="form-label small fw-semibold text-muted">Mở cửa</label>
+                <select id="isOpen" name="isOpen" class="form-select">
+                    <option value="">Tất cả</option>
+                    <option value="true" selected="@(Model.IsOpen == true)">Mở</option>
+                    <option value="false" selected="@(Model.IsOpen == false)">Đóng</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-brand flex-fill fw-semibold"><i class="fas fa-search me-1"></i>Lọc</button>
+                <a asp-action="Storefront" class="btn btn-outline-secondary px-3" title="Đặt lại"><i class="fas fa-redo"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.SearchTerm) && Model.MenuItems.Any())
+{
+    <div class="admin-surface mb-4">
+        <div class="admin-surface-header">
+            <h2 class="admin-surface-title">
+                <span class="admin-surface-title-icon"><i class="fas fa-utensils"></i></span>
+                Món ăn khớp từ khóa “@Model.SearchTerm” (@Model.MenuItems.Count)
+            </h2>
+        </div>
+        <div class="admin-surface-body">
+            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+                @foreach (var item in Model.MenuItems)
+                {
+                    <div class="col">
+                        <a asp-action="EditMenuItem" asp-route-id="@item.Id" class="admin-queue-card text-decoration-none">
+                            <div class="d-flex align-items-center gap-3 min-w-0">
+                                <img src="@(string.IsNullOrEmpty(item.ImageUrl) ? "/images/sarab/menu/1.jpg" : item.ImageUrl)"
+                                     alt="@item.Name" class="rounded-3 object-fit-cover flex-shrink-0" style="width:54px;height:54px;" />
+                                <div class="min-w-0">
+                                    <div class="fw-bold text-dark text-truncate">@item.Name</div>
+                                    <div class="small text-muted text-truncate">@item.Restaurant.Name</div>
+                                    <div class="fw-bold text-brand small tabular-nums">@item.Price.ToString("N0") đ</div>
+                                </div>
+                            </div>
+                            <i class="fas fa-chevron-right text-muted small"></i>
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@if (!Model.Restaurants.Any())
+{
+    <div class="admin-surface p-5 text-center">
+        <i class="fas fa-store-slash fs-1 text-muted opacity-50 mb-2"></i>
+        <h3 class="h6 fw-bold">Không tìm thấy nhà hàng phù hợp</h3>
+        <a asp-action="Storefront" class="btn btn-sm btn-outline-brand rounded-pill px-4 mt-2">Xem tất cả</a>
+    </div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+        @foreach (var rest in Model.Restaurants)
+        {
+            <div class="col">
+                <article class="admin-surface h-100 d-flex flex-column">
+                    <div style="height: 170px; position: relative; background: var(--ad-surface-recessed); overflow: hidden;">
+                        @if (!string.IsNullOrEmpty(rest.ImageUrl))
+                        {
+                            <img src="@rest.ImageUrl" alt="@rest.Name" class="w-100 h-100 object-fit-cover" loading="lazy" />
+                        }
+                        else
+                        {
+                            <div class="w-100 h-100 d-flex align-items-center justify-content-center text-muted fs-1"><i class="fas fa-store"></i></div>
+                        }
+                        <span class="position-absolute top-0 start-0 m-2 badge rounded-pill @(rest.IsOpen ? "bg-success" : "bg-secondary") px-3 py-1">
+                            @(rest.IsOpen ? "Đang mở cửa" : "Tạm đóng")
+                        </span>
+                        <span class="position-absolute bottom-0 end-0 m-2 badge rounded-pill bg-white text-dark shadow-sm px-2 py-1 tabular-nums">
+                            <i class="fas fa-star text-warning me-1"></i>@(rest.AverageRating > 0 ? rest.AverageRating.ToString("0.0") : "Mới")
+                            <span class="text-muted fw-normal">(@rest.TotalReviews)</span>
+                        </span>
+                    </div>
+                    <div class="p-3 d-flex flex-column flex-grow-1">
+                        <div class="small text-brand fw-semibold mb-1">@rest.CuisineType · @rest.Area</div>
+                        <h3 class="h6 fw-bold text-dark mb-1 text-truncate" title="@rest.Name">@rest.Name</h3>
+                        <div class="small text-muted mb-3"><i class="fas fa-clock me-1"></i>@rest.OpeningHours</div>
+                        <div class="mt-auto d-flex gap-2">
+                            <a asp-action="MenuManagement" asp-route-restaurantId="@rest.Id" class="btn btn-sm btn-brand rounded-pill flex-fill fw-semibold">
+                                <i class="fas fa-utensils me-1"></i>Thực đơn quán
+                            </a>
+                            <a asp-action="RestaurantDetails" asp-route-id="@rest.Id" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold">
+                                Quản lý
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="mt-4" aria-label="Phân trang nhà hàng">
+            <ul class="pagination justify-content-center flex-wrap">
+                @for (var p = 1; p <= Model.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Page ? "active" : null)">
+                        <a class="page-link" asp-action="Storefront" asp-route-page="@p"
+                           asp-route-searchTerm="@Model.SearchTerm" asp-route-cuisineType="@Model.CuisineType"
+                           asp-route-district="@Model.Area" asp-route-isOpen="@Model.IsOpen">@p</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}

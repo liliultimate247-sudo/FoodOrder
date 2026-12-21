@@ -20,6 +20,7 @@ public class PendingApprovalBadgeViewComponent : ViewComponent
         {
             "cert" => await _context.RestaurantCertifications.CountAsync(c => c.Status == VerificationStatus.Pending),
             "driver" => await _context.DriverProfiles.CountAsync(d => !d.IsApproved && d.User.IsActive),
+            "restaurant" => await _context.Restaurants.CountAsync(r => r.Status == RestaurantStatus.PendingApproval),
             _ => await _context.MenuItems.CountAsync(m => !m.IsDeleted && m.ApprovalStatus == FoodApprovalStatus.Pending)
         };
 

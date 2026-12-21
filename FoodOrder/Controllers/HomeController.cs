@@ -26,6 +26,18 @@ namespace FoodOrder.Controllers
             bool? isOpen,
             int page = 1)
         {
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                if (User.IsInRole("Admin"))
+                {
+                    return RedirectToAction("Dashboard", "Admin", new { area = "Admin" });
+                }
+                if (User.IsInRole("RestaurantOwner"))
+                {
+                    return RedirectToAction("Index", "Owner");
+                }
+            }
+
             if (page < 1)
             {
                 page = 1;
@@ -97,7 +109,9 @@ namespace FoodOrder.Controllers
                 var menuQuery = _context.MenuItems
                     .AsNoTracking()
                     .Include(m => m.Restaurant)
-                    .Where(m => m.IsAvailable &&
+                    .Where(m => !m.IsDeleted &&
+                                m.ApprovalStatus == FoodApprovalStatus.Approved &&
+                                m.IsAvailable &&
                                 m.Restaurant.Status == RestaurantStatus.Approved &&
                                 m.Name.Contains(trimmedSearch));
 
@@ -123,6 +137,47 @@ namespace FoodOrder.Controllers
                     .ToListAsync();
             }
 
+            var nowUtc = DateTime.UtcNow;
+            var activeVouchers = await _context.Vouchers
+                .AsNoTracking()
+                .Include(v => v.Restaurant)
+                .Where(v => v.IsActive
+                    && v.StartDate <= nowUtc
+                    && v.EndDate >= nowUtc
+                    && v.UsedCount < v.UsageLimit)
+                .OrderBy(v => v.RestaurantId.HasValue ? 1 : 0)
+                .ThenByDescending(v => v.DiscountValue)
+                .Take(6)
+                .ToListAsync();
+
+            var approvedDishesBase = _context.MenuItems
+                .AsNoTracking()
+                .Include(m => m.Restaurant)
+                .Include(m => m.Category)
+                .Where(m => !m.IsDeleted
+                    && m.ApprovalStatus == FoodApprovalStatus.Approved
+                    && m.IsAvailable
+                    && m.Restaurant.Status == RestaurantStatus.Approved);
+
+            var newDishes = await approvedDishesBase
+                .OrderByDescending(m => m.CreatedAt)
+                .ThenByDescending(m => m.AverageRating)
+                .Take(8)
+                .ToListAsync();
+
+            var budgetDeals = await approvedDishesBase
+                .Where(m => m.Price <= 45000m)
+                .OrderByDescending(m => m.AverageRating)
+                .ThenBy(m => m.Price)
+                .Take(4)
+                .ToListAsync();
+
+            var totalApprovedRestaurants = await approvedRestaurants.CountAsync();
+            var totalApprovedDishes = await _context.MenuItems.AsNoTracking()
+                .CountAsync(m => !m.IsDeleted
+                    && m.ApprovalStatus == FoodApprovalStatus.Approved
+                    && m.Restaurant.Status == RestaurantStatus.Approved);
+
             var viewModel = new HomeSearchViewModel
             {
                 SearchTerm = trimmedSearch,
@@ -131,6 +186,11 @@ namespace FoodOrder.Controllers
                 IsOpen = isOpen,
                 Restaurants = restaurants,
                 MenuItems = menuItems,
+                ActiveVouchers = activeVouchers,
+                NewDishes = newDishes,
+                BudgetDeals = budgetDeals,
+                TotalApprovedRestaurants = totalApprovedRestaurants,
+                TotalApprovedDishes = totalApprovedDishes,
                 AvailableCuisines = availableCuisines,
                 AvailableAreas = availableAreas,
                 Page = page,
@@ -149,7 +209,11 @@ namespace FoodOrder.Controllers
         [HttpGet]
         public IActionResult PartnerProcess()
         {
-            return View();
+            if (User.Identity?.IsAuthenticated == true && User.IsInRole("RestaurantOwner"))
+            {
+                return RedirectToAction("PartnerHub", "Owner");
+            }
+            return RedirectToAction(nameof(Index));
         }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

@@ -2,19 +2,21 @@
 @{ ViewData["Title"] = "Tài xế - Tổng quan"; }
 <partial name="_DriverNav" />
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="driver-hero-card d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-        <h1 class="h4 fw-bold mb-0">Xin chào, @Model.DriverName</h1>
-        <div class="small text-muted">
-            @Model.VehicleType · <strong>@Model.LicensePlate</strong>
+        <div class="small text-brand fw-bold text-uppercase mb-1" style="letter-spacing:0.06em;">Bảng điều khiển Tài xế</div>
+        <h1 class="h4 fw-bold mb-1">Xin chào, @Model.DriverName</h1>
+        <div class="small text-muted d-flex flex-wrap align-items-center gap-2">
+            <span><i class="fas fa-motorcycle text-brand me-1"></i>@Model.VehicleType · <strong class="text-dark">@Model.LicensePlate</strong></span>
             @if (Model.ReviewCount > 0)
             {
                 <span>· <strong class="text-warning-emphasis">@Model.AverageRating.ToString("0.0") ★</strong> (@Model.ReviewCount đánh giá)</span>
             }
         </div>
     </div>
-    <div class="small text-muted">
-        Đang phụ trách: <strong>@Model.ActiveOrderCount / @Model.MaxActiveDeliveries</strong> đơn
+    <div class="bg-white rounded-4 px-3 py-2 border shadow-sm small">
+        <span class="text-muted">Đang phụ trách:</span>
+        <strong class="text-brand ms-1">@Model.ActiveOrderCount / @Model.MaxActiveDeliveries đơn</strong>
     </div>
 </div>
 

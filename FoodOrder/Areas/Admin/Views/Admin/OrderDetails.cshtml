@@ -32,8 +32,18 @@
             <dt class="col-sm-3">Thanh toán</dt>
             <dd class="col-sm-9">@Model.PaymentMethod.GetDisplayName() - @Model.PaymentStatus.GetDisplayName()</dd>
 
+            <dt class="col-sm-3">Chi tiết giá</dt>
+            <dd class="col-sm-9">
+                <span class="me-3">Tiền món: <strong>@Model.SubTotal.ToString("N0") đ</strong></span>
+                <span class="me-3">Phí ship: <strong>@Model.DeliveryFee.ToString("N0") đ</strong></span>
+                @if (Model.DiscountAmount > 0)
+                {
+                    <span class="text-success">Giảm Voucher: <strong>-@Model.DiscountAmount.ToString("N0") đ</strong></span>
+                }
+            </dd>
+
             <dt class="col-sm-3">Tổng tiền</dt>
-            <dd class="col-sm-9 fw-bold text-brand">@Model.TotalAmount.ToString("N0") đ</dd>
+            <dd class="col-sm-9 fw-bold text-brand fs-5">@Model.TotalAmount.ToString("N0") đ</dd>
         </dl>
     </div>
 </div>

@@ -1,0 +1,191 @@
+@model IEnumerable<Voucher>
+@using FoodOrder.Models.Inputs
+@{
+    ViewData["Title"] = "Quản lý mã giảm giá (Voucher)";
+    var restaurants = ViewData["Restaurants"] as List<Restaurant> ?? new List<Restaurant>();
+    var form = ViewData["Form"] as VoucherFormInput ?? new VoucherFormInput();
+    var nowUtc = DateTime.UtcNow;
+}
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold mb-3"><i class="fas fa-plus-circle text-brand me-2"></i>Tạo mã giảm giá mới</h2>
+                <form asp-area="Admin" asp-controller="Admin" asp-action="CreateVoucher" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Mã Voucher *</label>
+                        <input name="Code" value="@form.Code" class="form-control text-uppercase fw-bold" required minlength="3" maxlength="30" placeholder="VD: FOODORDER20, FREESHIP" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Mô tả ưu đãi</label>
+                        <input name="Description" value="@form.Description" class="form-control" maxlength="200" placeholder="Giảm 20k cho đơn toàn sàn..." />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Phạm vi áp dụng</label>
+                        <select name="RestaurantId" class="form-select">
+                            <option value="">Toàn sàn (tất cả nhà hàng)</option>
+                            @foreach (var r in restaurants)
+                            {
+                                <option value="@r.Id">@r.Name</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Loại giảm</label>
+                            <select name="DiscountType" class="form-select">
+                                <option value="@VoucherDiscountType.FixedAmount">Số tiền (đ)</option>
+                                <option value="@VoucherDiscountType.Percentage">Phần trăm (%)</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Giá trị giảm *</label>
+                            <input name="DiscountValue" type="number" min="1" step="any" value="@form.DiscountValue" class="form-control" required />
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Đơn tối thiểu (đ)</label>
+                            <input name="MinOrderAmount" type="number" min="0" step="1000" value="@form.MinOrderAmount" class="form-control" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Giảm tối đa (đ)</label>
+                            <input name="MaxDiscountAmount" type="number" min="0" step="1000" class="form-control" placeholder="Nếu giảm %" />
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Từ ngày</label>
+                            <input name="StartDate" type="date" value="@form.StartDate.ToString("yyyy-MM-dd")" class="form-control" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Đến ngày</label>
+                            <input name="EndDate" type="date" value="@form.EndDate.ToString("yyyy-MM-dd")" class="form-control" required />
+                        </div>
+                    </div>
+
+                    <div class="row g-2 align-items-center mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Lượt dùng tối đa</label>
+                            <input name="UsageLimit" type="number" min="1" value="@form.UsageLimit" class="form-control" required />
+                        </div>
+                        <div class="col-6 pt-3">
+                            <div class="form-check form-switch">
+                                <input name="IsActive" value="true" type="checkbox" class="form-check-input" checked id="adminVoucherActive" />
+                                <label class="form-check-label small fw-semibold" for="adminVoucherActive">Kích hoạt ngay</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-brand w-100 fw-semibold">
+                        <i class="fas fa-ticket-alt me-1"></i>Phát hành Voucher
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0"><i class="fas fa-tags text-brand me-2"></i>Danh sách Voucher toàn hệ thống (@Model.Count())</h2>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small">
+                        <tr>
+                            <th>Mã</th>
+                            <th>Phạm vi</th>
+                            <th>Mức giảm</th>
+                            <th>Đơn tối thiểu</th>
+                            <th>Hạn dùng</th>
+                            <th>Lượt dùng</th>
+                            <th>Trạng thái</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody class="small">
+                        @if (!Model.Any())
+                        {
+                            <tr><td colspan="8" class="text-center text-muted py-4">Chưa có mã giảm giá nào.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var v in Model)
+                            {
+                                var isLive = v.IsActive && v.StartDate <= nowUtc && v.EndDate >= nowUtc && v.UsedCount < v.UsageLimit;
+                                var discountText = v.DiscountType == VoucherDiscountType.Percentage
+                                    ? $"{v.DiscountValue:0.#}%" + (v.MaxDiscountAmount.HasValue ? $" (max {v.MaxDiscountAmount.Value:N0}đ)" : "")
+                                    : $"{v.DiscountValue:N0} đ";
+                                <tr>
+                                    <td>
+                                        <span class="fw-bold text-brand">@v.Code</span>
+                                        @if (!string.IsNullOrWhiteSpace(v.Description))
+                                        {
+                                            <div class="text-muted" style="font-size:0.75rem;">@v.Description</div>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (v.Restaurant != null)
+                                        {
+                                            <span class="badge bg-warning-subtle text-warning-emphasis">@v.Restaurant.Name</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger">Toàn sàn</span>
+                                        }
+                                    </td>
+                                    <td class="fw-semibold">@discountText</td>
+                                    <td>@v.MinOrderAmount.ToString("N0") đ</td>
+                                    <td class="text-nowrap">@v.StartDate.ToLocalTime().ToString("dd/MM/yy") – @v.EndDate.ToLocalTime().ToString("dd/MM/yy")</td>
+                                    <td><strong>@v.UsedCount</strong> / @v.UsageLimit</td>
+                                    <td>
+                                        @if (isLive)
+                                        {
+                                            <span class="badge bg-success-subtle text-success">Đang chạy</span>
+                                        }
+                                        else if (!v.IsActive)
+                                        {
+                                            <span class="badge bg-secondary-subtle text-secondary">Tạm dừng</span>
+                                        }
+                                        else if (v.EndDate < nowUtc)
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger">Hết hạn</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning-subtle text-warning-emphasis">Hết lượt / Chờ</span>
+                                        }
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <form asp-area="Admin" asp-controller="Admin" asp-action="ToggleVoucher" asp-route-id="@v.Id" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary fo-act-btn" title="@(v.IsActive ? "Tạm dừng" : "Kích hoạt")">
+                                                <i class="fas @(v.IsActive ? "fa-pause" : "fa-play")"></i>
+                                            </button>
+                                        </form>
+                                        <form asp-area="Admin" asp-controller="Admin" asp-action="DeleteVoucher" asp-route-id="@v.Id" method="post" class="d-inline"
+                                              onsubmit="return confirm('Xóa mã @v.Code?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger fo-act-btn" title="Xóa mã">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

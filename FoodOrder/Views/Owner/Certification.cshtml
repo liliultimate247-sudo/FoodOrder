@@ -1,29 +1,38 @@
 @model FoodOrder.Models.Inputs.CertificationInput
 @{
     ViewData["Title"] = "Chứng nhận kiểm định quán";
+    ViewData["OwnerSubtitle"] = "Xác minh giấy phép kinh doanh & vệ sinh an toàn thực phẩm để nhận huy hiệu Quán Kiểm Định";
     ViewData["OwnerTab"] = "cert";
     var latest = ViewData["LatestCertification"] as FoodOrder.Models.Entities.RestaurantCertification;
+    var status = latest?.Status ?? VerificationStatus.Unverified;
 }
 
-<partial name="_OwnerNav" />
-
-<div class="row g-4">
+<div class="row g-3">
+    <!-- Left: Submission Form -->
     <div class="col-lg-7">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <h1 class="h4 fw-bold mb-3">@ViewData["Title"]</h1>
-                <form asp-action="Certification" method="post" enctype="multipart/form-data">
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        <div class="owner-surface">
+            <div class="owner-surface-header">
+                <div>
+                    <h1 class="owner-surface-title">
+                        <span class="owner-surface-title-icon"><i class="fas fa-file-contract"></i></span>
+                        Hồ sơ chứng nhận kiểm định
+                    </h1>
+                    <div class="owner-surface-sub">Quán có huy hiệu kiểm định được vinh danh trong mục Kiểm định &amp; Đối tác</div>
+                </div>
+            </div>
+            <div class="owner-surface-body">
+                <form asp-action="Certification" method="post" enctype="multipart/form-data" data-owner-form>
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-3 small" role="alert"></div>
 
                     <div class="mb-3">
                         <label asp-for="BusinessLicenseNumber" class="form-label"></label>
-                        <input asp-for="BusinessLicenseNumber" class="form-control" />
+                        <input asp-for="BusinessLicenseNumber" class="form-control" placeholder="Vd: GPKD-2026-001" />
                         <span asp-validation-for="BusinessLicenseNumber" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-3">
                         <label asp-for="FoodSafetyCertNumber" class="form-label"></label>
-                        <input asp-for="FoodSafetyCertNumber" class="form-control" />
+                        <input asp-for="FoodSafetyCertNumber" class="form-control" placeholder="Vd: ATTP-2026-001" />
                         <span asp-validation-for="FoodSafetyCertNumber" class="text-danger small"></span>
                     </div>
 
@@ -43,39 +52,115 @@
                     <div class="mb-4">
                         <label asp-for="DocumentFile" class="form-label"></label>
                         <input asp-for="DocumentFile" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" />
+                        <div class="form-text">Chấp nhận ảnh chụp rõ nét hoặc bản scan PDF (JPG, PNG, WEBP, PDF).</div>
                         @if (!string.IsNullOrEmpty(Model.CurrentDocumentUrl))
                         {
-                            <div class="small mt-1">
-                                Tài liệu hiện tại: <a href="@Model.CurrentDocumentUrl" target="_blank">Xem file</a>
+                            <div class="mt-2 p-2 px-3 rounded-3 border d-inline-flex align-items-center gap-2 small" style="background:var(--ow-surface-soft);">
+                                <i class="fas fa-paperclip text-brand"></i>
+                                <span>Tài liệu đã nộp:</span>
+                                <a href="@Model.CurrentDocumentUrl" target="_blank" class="fw-bold text-brand text-decoration-none">Xem tài liệu →</a>
                             </div>
                         }
                     </div>
 
-                    <button type="submit" class="btn btn-brand px-4">Gửi hồ sơ kiểm định</button>
+                    <button type="submit" class="btn btn-brand btn-touch px-4 fw-semibold">
+                        <i class="fas fa-paper-plane me-2"></i>@(latest == null ? "Gửi hồ sơ kiểm định" : "Cập nhật & gửi xét duyệt lại")
+                    </button>
                 </form>
             </div>
         </div>
     </div>
 
+    <!-- Right Sticky: Current Status & Benefits -->
     <div class="col-lg-5">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <h2 class="h6 fw-bold mb-3">Trạng thái hồ sơ hiện tại</h2>
-                @if (latest == null)
-                {
-                    <p class="text-muted small mb-0">Quán chưa nộp hồ sơ chứng nhận kiểm định.</p>
-                }
-                else
-                {
-                    <div class="mb-2">
-                        <span class="small text-muted me-2">Trạng thái:</span>
-                        <partial name="_ApprovalStatusBadge" model="latest.Status" />
-                    </div>
-                    @if (!string.IsNullOrWhiteSpace(latest.AdminNote))
+        <div class="owner-sticky d-flex flex-column gap-3">
+            <div class="owner-surface">
+                <div class="owner-surface-header">
+                    <h2 class="owner-surface-title">
+                        <span class="owner-surface-title-icon"><i class="fas fa-shield-alt"></i></span>
+                        Trạng thái hồ sơ hiện tại
+                    </h2>
+                </div>
+                <div class="owner-surface-body">
+                    @if (latest == null)
                     {
-                        <div class="small text-muted"><strong>Ghi chú từ Admin:</strong> @latest.AdminNote</div>
+                        <div class="d-flex align-items-start gap-3">
+                            <span class="owner-kpi-icon" style="--kpi-accent:#6b7280;--kpi-bg:rgba(107,114,128,0.12);">
+                                <i class="fas fa-shield"></i>
+                            </span>
+                            <div>
+                                <div class="fw-bold text-dark">Chưa nộp hồ sơ kiểm định</div>
+                                <div class="small text-muted mt-1">Điền số giấy phép kinh doanh, số chứng nhận ATTP và tải tài liệu để Admin xét duyệt.</div>
+                            </div>
+                        </div>
                     }
-                }
+                    else
+                    {
+                        var daysLeft = (latest.ExpiryDate.Date - DateTime.Today).Days;
+                        <div class="d-flex align-items-center justify-content-between mb-3 pb-3 border-bottom">
+                            <span class="small text-muted fw-semibold">Tình trạng duyệt</span>
+                            <partial name="_ApprovalStatusBadge" model="latest.Status" />
+                        </div>
+
+                        <dl class="row small mb-0">
+                            <dt class="col-5 text-muted fw-normal mb-2">Số GPKD</dt>
+                            <dd class="col-7 fw-semibold text-dark mb-2 tabular-nums">@latest.BusinessLicenseNumber</dd>
+
+                            <dt class="col-5 text-muted fw-normal mb-2">Số ATTP</dt>
+                            <dd class="col-7 fw-semibold text-dark mb-2 tabular-nums">@latest.FoodSafetyCertNumber</dd>
+
+                            <dt class="col-5 text-muted fw-normal mb-2">Hiệu lực đến</dt>
+                            <dd class="col-7 fw-semibold mb-2 tabular-nums @(daysLeft < 30 ? "text-danger" : "text-dark")">
+                                @latest.ExpiryDate.ToString("dd/MM/yyyy")
+                                @if (daysLeft >= 0)
+                                {
+                                    <span class="text-muted fw-normal">(còn @daysLeft ngày)</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger ms-1">Đã hết hạn</span>
+                                }
+                            </dd>
+
+                            <dt class="col-5 text-muted fw-normal mb-0">Ngày gửi</dt>
+                            <dd class="col-7 text-dark mb-0 tabular-nums">@latest.CreatedAt.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</dd>
+                        </dl>
+
+                        @if (!string.IsNullOrWhiteSpace(latest.AdminNote))
+                        {
+                            <div class="owner-note-callout mt-3">
+                                <i class="fas fa-user-shield me-1"></i><strong>Ghi chú từ Admin:</strong> @latest.AdminNote
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+
+            <div class="owner-surface">
+                <div class="owner-surface-header">
+                    <h2 class="owner-surface-title">
+                        <span class="owner-surface-title-icon" style="color:#16a34a;background:rgba(22,163,74,0.12);border-color:rgba(22,163,74,0.2);">
+                            <i class="fas fa-star"></i>
+                        </span>
+                        Quyền lợi Quán Kiểm Định
+                    </h2>
+                </div>
+                <div class="owner-surface-body">
+                    <ul class="list-unstyled vstack gap-2 small mb-0 text-muted">
+                        <li class="d-flex align-items-start gap-2">
+                            <i class="fas fa-circle-check text-success mt-1"></i>
+                            <span>Hiển thị huy hiệu <strong class="text-dark">Đã xác minh ATTP</strong> trên toàn bộ trang cửa hàng.</span>
+                        </li>
+                        <li class="d-flex align-items-start gap-2">
+                            <i class="fas fa-circle-check text-success mt-1"></i>
+                            <span>Xuất hiện trong danh sách <strong class="text-dark">Quán đã kiểm định</strong> tại mục Kiểm định &amp; Đối tác.</span>
+                        </li>
+                        <li class="d-flex align-items-start gap-2">
+                            <i class="fas fa-circle-check text-success mt-1"></i>
+                            <span>Tăng độ tin cậy và tỷ lệ chuyển đổi đơn hàng mới.</span>
+                        </li>
+                    </ul>
+                </div>
             </div>
         </div>
     </div>

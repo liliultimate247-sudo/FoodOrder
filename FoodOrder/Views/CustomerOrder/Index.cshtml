@@ -1,105 +1,343 @@
 @model CustomerOrderListViewModel
 @{
     ViewData["Title"] = "Đơn hàng của tôi";
-    var filters = new (string? Key, string Label)[]
+    ViewData["FullWidth"] = true;
+
+    var tabs = new (string? Key, string Label, string Icon, int Count, bool IsLive)[]
     {
-        (null, "Tất cả"),
-        ("active", "Đang xử lý"),
-        ("delivered", "Đã giao"),
-        ("cancelled", "Đã hủy")
+        (null, "Tất cả", "fa-th-large", Model.AllCount, false),
+        ("active", "Đang xử lý", "fa-fire", Model.ProcessingCount, Model.ProcessingCount > 0),
+        ("delivering", "Đang giao", "fa-motorcycle", Model.DeliveringCount, Model.DeliveringCount > 0),
+        ("delivered", "Đã giao", "fa-check-circle", Model.DeliveredCount, false),
+        ("cancelled", "Đã hủy", "fa-ban", Model.CancelledCount, false)
+    };
+
+    var miniSteps = new (OrderStatus Status, string ShortLabel, string Icon)[]
+    {
+        (OrderStatus.Placed, "Đặt", "fa-receipt"),
+        (OrderStatus.Accepted, "Nhận", "fa-thumbs-up"),
+        (OrderStatus.Preparing, "Bếp", "fa-fire"),
+        (OrderStatus.Delivering, "Giao", "fa-motorcycle"),
+        (OrderStatus.Delivered, "Xong", "fa-check")
     };
 }
 
-<nav aria-label="breadcrumb" class="mb-3">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item">
-            <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-brand">Trang chủ</a>
-        </li>
-        <li class="breadcrumb-item active" aria-current="page">Đơn hàng của tôi</li>
-    </ol>
-</nav>
-
-<h1 class="h3 fw-bold mb-3">Đơn hàng của tôi</h1>
-
-<div class="d-flex flex-wrap gap-2 mb-4">
-    @foreach (var f in filters)
-    {
-        var isActive = Model.Filter == f.Key;
-        <a asp-action="Index" asp-route-filter="@f.Key"
-           class="btn btn-sm rounded-pill px-3 @(isActive ? "btn-brand" : "btn-outline-brand")"
-           aria-current="@(isActive ? "page" : null)">@f.Label</a>
-    }
-</div>
-
-@if (!Model.Orders.Any())
-{
-    <div class="bg-white rounded-4 p-5 text-center shadow-sm">
-        <h2 class="h5 fw-bold mb-2">Chưa có đơn hàng nào</h2>
-        <p class="text-muted mb-3">Các đơn bạn đặt sẽ hiển thị tại đây.</p>
-        <a asp-controller="Home" asp-action="Index" class="btn btn-brand px-4">Đặt món ngay</a>
-    </div>
-}
-else
-{
-    <div class="d-grid gap-3">
-        @foreach (var order in Model.Orders)
-        {
-            var itemSummary = string.Join(", ", order.OrderItems.Select(i => $"{i.Quantity}× {i.MenuItem.Name}"));
-            <article class="card border-0 shadow-sm rounded-4 order-card">
-                <div class="card-body p-3 p-md-4">
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-                        <div>
-                            <h2 class="h6 fw-bold mb-0">@order.Restaurant.Name</h2>
-                            <div class="small text-muted">
-                                Mã đơn <span class="fw-semibold text-dark">@order.OrderCode</span>
-                                &bull; @order.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
-                            </div>
+<section class="fo-co-page py-4 py-md-5">
+    <div class="container" style="max-width: 1080px;">
+        <!-- 1. Sunlit Executive Header -->
+        <div class="fo-co-hero mb-4">
+            <div class="position-relative" style="z-index:2;">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                    <div>
+                        <div class="fo-co-crumb mb-1">
+                            <a asp-controller="Home" asp-action="Index">Trang chủ</a>
+                            <i class="fas fa-chevron-right mx-2 opacity-50" style="font-size:0.65rem;"></i>
+                            <span>Đơn hàng của tôi</span>
                         </div>
-                        @Html.DisplayFor(m => order.Status)
+                        <h1 class="fo-co-title mb-1">Đơn hàng của tôi</h1>
+                        <p class="small text-muted mb-0">Theo dõi tiến độ giao nhận trực tiếp từng bước — nhấn vào đơn để xem đầy đủ chi tiết.</p>
                     </div>
 
-                    <p class="small text-muted mb-3 text-truncate" title="@itemSummary">@itemSummary</p>
-
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div class="small">
-                            <span class="text-muted">Tổng tiền:</span>
-                            <span class="fw-bold text-brand">@order.TotalAmount.ToString("N0") đ</span>
-                            <span class="text-muted">&bull; @order.PaymentMethod.GetDisplayName() &bull;</span>
-                            @Html.DisplayFor(m => order.PaymentStatus)
-                        </div>
-                        <div class="d-flex gap-2">
-                            @if (order.Status == OrderStatus.Placed)
-                            {
-                                <form asp-action="Cancel" asp-route-id="@order.Id" method="post"
-                                      onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn @order.OrderCode?');">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Hủy đơn</button>
-                                </form>
-                            }
-                            <a asp-action="Details" asp-route-id="@order.Id" class="btn btn-sm btn-outline-brand">Xem chi tiết</a>
-                        </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        @if (Model.DeliveringCount > 0)
+                        {
+                            <a asp-action="Index" asp-route-filter="delivering" class="fo-co-live-banner text-decoration-none">
+                                <span class="fo-co-pulse-dot is-purple"></span>
+                                <i class="fas fa-motorcycle"></i>
+                                <span><strong>@Model.DeliveringCount</strong> đơn đang trên đường giao</span>
+                            </a>
+                        }
+                        <a asp-controller="Menu" asp-action="Index" class="btn btn-brand rounded-pill px-4 py-2 fw-semibold">
+                            <i class="fas fa-utensils me-2"></i>Đặt thêm món
+                        </a>
                     </div>
                 </div>
-            </article>
+
+                <!-- Quick KPI Strip -->
+                <div class="fo-co-stat-strip mt-3 pt-3">
+                    <a asp-action="Index" class="fo-co-stat-pill @(Model.Filter == null ? "is-selected" : null)">
+                        <span class="fo-co-stat-num">@Model.AllCount</span>
+                        <span class="fo-co-stat-lbl">Tổng đơn</span>
+                    </a>
+                    <a asp-action="Index" asp-route-filter="active" class="fo-co-stat-pill @(Model.Filter == "active" ? "is-selected" : null)">
+                        <span class="fo-co-stat-num text-warning-emphasis">@Model.ProcessingCount</span>
+                        <span class="fo-co-stat-lbl">Đang xử lý</span>
+                    </a>
+                    <a asp-action="Index" asp-route-filter="delivering" class="fo-co-stat-pill @(Model.Filter == "delivering" ? "is-selected" : null)">
+                        <span class="fo-co-stat-num" style="color:#6d28d9;">@Model.DeliveringCount</span>
+                        <span class="fo-co-stat-lbl">Đang giao</span>
+                    </a>
+                    <a asp-action="Index" asp-route-filter="delivered" class="fo-co-stat-pill @(Model.Filter == "delivered" ? "is-selected" : null)">
+                        <span class="fo-co-stat-num text-success">@Model.DeliveredCount</span>
+                        <span class="fo-co-stat-lbl">Hoàn tất</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Sculpted Filter Tabs (including Đang giao!) -->
+        <div class="fo-co-tabs mb-4" role="tablist" aria-label="Lọc đơn hàng theo trạng thái">
+            @foreach (var t in tabs)
+            {
+                var isActive = Model.Filter == t.Key;
+                <a asp-action="Index" asp-route-filter="@t.Key"
+                   class="fo-co-tab @(isActive ? "is-active" : null)"
+                   aria-current="@(isActive ? "page" : null)">
+                    <i class="fas @t.Icon"></i>
+                    <span>@t.Label</span>
+                    <span class="fo-co-tab-count @(t.IsLive && !isActive ? "is-live" : null)">@t.Count</span>
+                </a>
+            }
+        </div>
+
+        <!-- 3. Orders Feed -->
+        @if (!Model.Orders.Any())
+        {
+            <div class="fo-co-empty">
+                <div class="fo-co-empty-ico">
+                    <i class="fas @(Model.Filter == "delivering" ? "fa-motorcycle" : Model.Filter == "cancelled" ? "fa-ban" : "fa-shopping-bag")"></i>
+                </div>
+                <h2 class="h5 fw-bold mb-1">
+                    @(Model.Filter switch
+                    {
+                        "active" => "Không có đơn nào đang xử lý",
+                        "delivering" => "Hiện không có đơn nào đang giao",
+                        "delivered" => "Chưa có đơn hàng nào hoàn tất",
+                        "cancelled" => "Bạn chưa hủy đơn hàng nào",
+                        _ => "Bạn chưa có đơn hàng nào"
+                    })
+                </h2>
+                <p class="small text-muted mb-3">Khám phá hàng chục món ngon nóng hổi đang sẵn sàng giao trong 20 phút.</p>
+                <div class="d-flex justify-content-center gap-2">
+                    <a asp-controller="Menu" asp-action="Index" class="btn btn-brand rounded-pill px-4">Khám phá thực đơn</a>
+                    @if (Model.Filter != null)
+                    {
+                        <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-3">Xem tất cả đơn</a>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="vstack gap-3">
+                @foreach (var order in Model.Orders)
+                {
+                    var isCancelled = order.Status == OrderStatus.Cancelled;
+                    var stepIdx = order.Status switch
+                    {
+                        OrderStatus.Placed => 0,
+                        OrderStatus.Accepted => 1,
+                        OrderStatus.Preparing => 2,
+                        OrderStatus.Delivering => 3,
+                        OrderStatus.Delivered => 4,
+                        _ => -1
+                    };
+                    var progressPct = stepIdx >= 0 ? stepIdx * 25 : 0;
+
+                    var (stClass, stIcon) = order.Status switch
+                    {
+                        OrderStatus.Placed => ("st-placed", "fa-clock"),
+                        OrderStatus.Accepted => ("st-accepted", "fa-thumbs-up"),
+                        OrderStatus.Preparing => ("st-preparing", "fa-fire"),
+                        OrderStatus.Delivering => ("st-delivering", "fa-motorcycle"),
+                        OrderStatus.Delivered => ("st-delivered", "fa-check-circle"),
+                        OrderStatus.Cancelled => ("st-cancelled", "fa-ban"),
+                        _ => ("st-placed", "fa-circle")
+                    };
+
+                    var statusHint = order.Status switch
+                    {
+                        OrderStatus.Placed => "Đang chờ quán xác nhận đơn",
+                        OrderStatus.Accepted => "Quán đã nhận đơn, chuẩn bị vào bếp",
+                        OrderStatus.Preparing => "Bếp đang chế biến món nóng hổi",
+                        OrderStatus.Delivering => order.Driver != null
+                            ? $"Tài xế {order.Driver.User.FullName} ({order.Driver.LicensePlate}) đang giao tới bạn"
+                            : "Tài xế đang trên đường giao món tới bạn",
+                        OrderStatus.Delivered => order.DeliveredAt.HasValue
+                            ? $"Đã giao thành công lúc {order.DeliveredAt.Value.ToLocalTime():HH:mm · dd/MM}"
+                            : "Đơn hàng đã giao thành công",
+                        OrderStatus.Cancelled => order.UpdatedAt.HasValue
+                            ? $"Đơn đã hủy lúc {order.UpdatedAt.Value.ToLocalTime():HH:mm · dd/MM}"
+                            : "Đơn hàng đã bị hủy",
+                        _ => ""
+                    };
+
+                    var canPayAgain = order.PaymentMethod == PaymentMethod.OnlineSandbox
+                                      && order.Status != OrderStatus.Cancelled
+                                      && (order.PaymentStatus == PaymentStatus.Pending || order.PaymentStatus == PaymentStatus.Failed);
+                    var canReview = order.Status == OrderStatus.Delivered
+                                    && !order.Reviews.Any(r => r.RestaurantId != null);
+                    var totalQty = order.OrderItems.Sum(i => i.Quantity);
+                    var isLiveOrder = order.Status is OrderStatus.Placed or OrderStatus.Accepted or OrderStatus.Preparing or OrderStatus.Delivering;
+
+                    <article class="fo-co-card @stClass">
+                        <!-- Top Identity Bar (Visual & Concise) -->
+                        <div class="fo-co-card-top">
+                            <div class="d-flex align-items-center gap-3 min-w-0">
+                                <a asp-action="Details" asp-route-id="@order.Id" class="fo-co-rest-thumb-wrap">
+                                    @if (!string.IsNullOrEmpty(order.Restaurant.ImageUrl))
+                                    {
+                                        <img src="@order.Restaurant.ImageUrl" alt="@order.Restaurant.Name" class="fo-co-rest-thumb" loading="lazy" />
+                                    }
+                                    else
+                                    {
+                                        <div class="fo-co-rest-thumb fo-co-rest-fallback"><i class="fas fa-store"></i></div>
+                                    }
+                                </a>
+                                <div class="min-w-0">
+                                    <a asp-action="Details" asp-route-id="@order.Id" class="fo-co-rest-name text-truncate d-block">
+                                        @order.Restaurant.Name
+                                    </a>
+                                    <div class="fo-co-meta">
+                                        <span class="fo-co-code">#@order.OrderCode</span>
+                                        <span class="opacity-50">·</span>
+                                        <span>@order.CreatedAt.ToLocalTime().ToString("HH:mm · dd/MM/yyyy")</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <span class="fo-co-status-pill @stClass">
+                                @if (isLiveOrder)
+                                {
+                                    <span class="fo-co-pulse-dot"></span>
+                                }
+                                else
+                                {
+                                    <i class="fas @stIcon"></i>
+                                }
+                                <span>@order.Status.GetDisplayName()</span>
+                            </span>
+                        </div>
+
+                        <!-- Built-in Compact Mini-Timeline RIGHT ON THE CARD -->
+                        <div class="fo-co-mini-tl-box @(isCancelled ? "is-cancelled" : null)">
+                            @if (isCancelled)
+                            {
+                                <div class="d-flex align-items-center justify-content-between gap-2 small">
+                                    <span class="text-danger fw-semibold">
+                                        <i class="fas fa-times-circle me-1"></i>@statusHint
+                                    </span>
+                                    @if (order.PaymentStatus == PaymentStatus.Refunded)
+                                    {
+                                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">Đã hoàn tiền</span>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="fo-co-mini-tl">
+                                    <div class="fo-co-mini-track">
+                                        <div class="fo-co-mini-fill @(order.Status == OrderStatus.Delivering ? "is-delivering" : null)" style="width: @progressPct%"></div>
+                                    </div>
+                                    @for (var i = 0; i < miniSteps.Length; i++)
+                                    {
+                                        var nodeState = i < stepIdx ? "is-done" : (i == stepIdx ? "is-current" : "");
+                                        <div class="fo-co-mini-node @nodeState" title="@miniSteps[i].Status.GetDisplayName()">
+                                            <span class="fo-co-mini-dot">
+                                                <i class="fas @(i < stepIdx ? "fa-check" : miniSteps[i].Icon)"></i>
+                                            </span>
+                                            <span class="fo-co-mini-lbl">@miniSteps[i].ShortLabel</span>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="fo-co-mini-hint">
+                                    <i class="fas @(order.Status == OrderStatus.Delivering ? "fa-motorcycle" : order.Status == OrderStatus.Delivered ? "fa-check-circle text-success" : "fa-info-circle") me-1"></i>
+                                    <span>@statusHint</span>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Compact Visual Dish Chips (zero wall of text!) -->
+                        <div class="fo-co-dish-strip">
+                            @foreach (var item in order.OrderItems.Take(3))
+                            {
+                                <div class="fo-co-dish-chip" title="@item.Quantity× @item.MenuItem.Name">
+                                    @if (!string.IsNullOrEmpty(item.MenuItem.ImageUrl))
+                                    {
+                                        <img src="@item.MenuItem.ImageUrl" alt="@item.MenuItem.Name" loading="lazy" />
+                                    }
+                                    else
+                                    {
+                                        <span class="fo-co-dish-chip-ico"><i class="fas fa-utensils"></i></span>
+                                    }
+                                    <span class="fo-co-dish-chip-qty">@item.Quantity×</span>
+                                    <span class="fo-co-dish-chip-name text-truncate">@item.MenuItem.Name</span>
+                                </div>
+                            }
+                            @if (order.OrderItems.Count > 3)
+                            {
+                                <span class="fo-co-dish-more">+@(order.OrderItems.Count - 3) món</span>
+                            }
+                        </div>
+
+                        <!-- Clean Price + Action Footer -->
+                        <div class="fo-co-card-foot">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <div>
+                                    <div class="fo-co-total">@order.TotalAmount.ToString("N0") đ</div>
+                                    <div class="fo-co-pay-sub">
+                                        <span>@totalQty phần</span>
+                                        <span>·</span>
+                                        <span>@(order.PaymentMethod == PaymentMethod.CashOnDelivery ? "Tiền mặt (COD)" : "Thanh toán Online")</span>
+                                        <span>·</span>
+                                        <span class="@(order.PaymentStatus == PaymentStatus.Paid ? "text-success fw-semibold" : order.PaymentStatus == PaymentStatus.Failed ? "text-danger fw-semibold" : "text-muted")">
+                                            @order.PaymentStatus.GetDisplayName()
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                @if (canPayAgain)
+                                {
+                                    <a asp-controller="Checkout" asp-action="SandboxPayment" asp-route-id="@order.Id"
+                                       class="btn btn-sm btn-brand rounded-pill px-3 fw-semibold">
+                                        <i class="fas fa-credit-card me-1"></i>Thanh toán
+                                    </a>
+                                }
+                                @if (order.Status == OrderStatus.Placed)
+                                {
+                                    <form asp-action="Cancel" asp-route-id="@order.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn @order.OrderCode?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold">Hủy đơn</button>
+                                    </form>
+                                }
+                                @if (canReview)
+                                {
+                                    <a asp-action="Details" asp-route-id="@order.Id" asp-fragment="review-section"
+                                       class="btn btn-sm btn-warning rounded-pill px-3 fw-semibold text-dark">
+                                        <i class="fas fa-star me-1"></i>Đánh giá
+                                    </a>
+                                }
+                                <a asp-action="Details" asp-route-id="@order.Id"
+                                   class="btn btn-sm @(order.Status == OrderStatus.Delivering ? "btn-brand" : "btn-outline-brand") rounded-pill px-3 fw-semibold">
+                                    Xem chi tiết <i class="fas fa-arrow-right ms-1"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+
+            @if (Model.TotalPages > 1)
+            {
+                <nav aria-label="Phân trang đơn hàng" class="mt-4">
+                    <ul class="pagination justify-content-center">
+                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@(Model.Page - 1)">Trước</a>
+                        </li>
+                        @for (var p = 1; p <= Model.TotalPages; p++)
+                        {
+                            <li class="page-item @(p == Model.Page ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@p">@p</a>
+                            </li>
+                        }
+                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@(Model.Page + 1)">Sau</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
         }
     </div>
-
-    @if (Model.TotalPages > 1)
-    {
-        <nav aria-label="Phân trang đơn hàng" class="mt-4">
-            <ul class="pagination justify-content-center">
-                <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
-                    <a class="page-link" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@(Model.Page - 1)">Trước</a>
-                </li>
-                @for (var p = 1; p <= Model.TotalPages; p++)
-                {
-                    <li class="page-item @(p == Model.Page ? "active" : "")">
-                        <a class="page-link" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@p">@p</a>
-                    </li>
-                }
-                <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
-                    <a class="page-link" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@(Model.Page + 1)">Sau</a>
-                </li>
-            </ul>
-        </nav>
-    }
-}
+</section>

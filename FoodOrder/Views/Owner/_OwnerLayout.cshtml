@@ -1,0 +1,57 @@
+@{
+    var activeTab = ViewData["OwnerTab"] as string ?? "index";
+    var pageTitle = ViewData["Title"] as string ?? "Kênh Chủ Quán";
+    var pageSubtitle = ViewData["OwnerSubtitle"] as string;
+    var isOnboarding = ViewData["OwnerOnboarding"] as bool? ?? false;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@pageTitle - Kênh Chủ Quán | FoodOrder</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/sarab/css/all.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/owner.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/FoodOrder.styles.css" asp-append-version="true" />
+</head>
+<body class="owner-portal-body" data-authenticated="@(User.Identity?.IsAuthenticated == true ? "true" : "false")">
+    <div id="foLiveToastContainer" class="fo-toast-stack" aria-live="polite" aria-atomic="true"></div>
+    <partial name="_ToastNotification" />
+
+    <div class="owner-shell @(isOnboarding ? "is-onboarding" : null)" id="ownerShell">
+        @if (!isOnboarding)
+        {
+            <!-- Persistent Desktop Sidebar + Mobile Drawer -->
+            <aside class="owner-sidebar" id="ownerSidebar" aria-label="Điều hướng Kênh Chủ Quán">
+                @await Component.InvokeAsync("OwnerShell", new { part = "sidebar", activeTab, pageTitle, pageSubtitle, isOnboarding })
+            </aside>
+            <div class="owner-sidebar-backdrop" id="ownerSidebarBackdrop" aria-hidden="true"></div>
+        }
+
+        <div class="owner-main-col">
+            <header class="owner-topbar">
+                @await Component.InvokeAsync("OwnerShell", new { part = "topbar", activeTab, pageTitle, pageSubtitle, isOnboarding })
+            </header>
+
+            <main class="owner-workspace" role="main">
+                <div class="owner-workspace-inner">
+                    @RenderBody()
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/owner.js" asp-append-version="true"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="~/js/realtime.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,10 +1,14 @@
 using FoodOrder.Data;
+using FoodOrder.Hubs;
+using FoodOrder.Infrastructure;
 using FoodOrder.Models.Entities;
 using FoodOrder.Models.Enums;
 using FoodOrder.Models.ViewModels;
+using FoodOrder.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace FoodOrder.Controllers
@@ -17,14 +21,22 @@ namespace FoodOrder.Controllers
 
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IHubContext<OrderTrackingHub> _hubContext;
+        private readonly IEmailNotificationService _emailService;
 
-        public CustomerOrderController(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+        public CustomerOrderController(
+            ApplicationDbContext context,
+            UserManager<ApplicationUser> userManager,
+            IHubContext<OrderTrackingHub> hubContext,
+            IEmailNotificationService emailService)
         {
             _context = context;
             _userManager = userManager;
+            _hubContext = hubContext;
+            _emailService = emailService;
         }
 
-        // GET /CustomerOrder?filter=active&page=2
+        // GET /CustomerOrder?filter=active|delivering|delivered|cancelled&page=2
         [HttpGet]
         public async Task<IActionResult> Index(string? filter, int page = 1)
         {
@@ -34,21 +46,40 @@ namespace FoodOrder.Controllers
             }
 
             var customerId = _userManager.GetUserId(User);
-            var query = _context.Orders
+            var baseQuery = _context.Orders
                 .AsNoTracking()
+                .Where(o => o.CustomerId == customerId);
+
+            var allCount = await baseQuery.CountAsync();
+            var processingCount = await baseQuery.CountAsync(o =>
+                o.Status == OrderStatus.Placed
+                || o.Status == OrderStatus.Accepted
+                || o.Status == OrderStatus.Preparing);
+            var deliveringCount = await baseQuery.CountAsync(o => o.Status == OrderStatus.Delivering);
+            var deliveredCount = await baseQuery.CountAsync(o => o.Status == OrderStatus.Delivered);
+            var cancelledCount = await baseQuery.CountAsync(o => o.Status == OrderStatus.Cancelled);
+
+            var query = baseQuery
                 .Include(o => o.Restaurant)
+                .Include(o => o.Driver)
+                    .ThenInclude(d => d!.User)
                 .Include(o => o.OrderItems)
                     .ThenInclude(oi => oi.MenuItem)
-                .Where(o => o.CustomerId == customerId);
+                .Include(o => o.Reviews)
+                .AsQueryable();
 
             query = filter switch
             {
-                "active" => query.Where(o => o.Status != OrderStatus.Delivered && o.Status != OrderStatus.Cancelled),
+                "active" => query.Where(o =>
+                    o.Status == OrderStatus.Placed
+                    || o.Status == OrderStatus.Accepted
+                    || o.Status == OrderStatus.Preparing),
+                "delivering" => query.Where(o => o.Status == OrderStatus.Delivering),
                 "delivered" => query.Where(o => o.Status == OrderStatus.Delivered),
                 "cancelled" => query.Where(o => o.Status == OrderStatus.Cancelled),
                 _ => query
             };
-            if (filter is not ("active" or "delivered" or "cancelled"))
+            if (filter is not ("active" or "delivering" or "delivered" or "cancelled"))
             {
                 filter = null;
             }
@@ -71,6 +102,11 @@ namespace FoodOrder.Controllers
             {
                 Filter = filter,
                 Orders = orders,
+                AllCount = allCount,
+                ProcessingCount = processingCount,
+                DeliveringCount = deliveringCount,
+                DeliveredCount = deliveredCount,
+                CancelledCount = cancelledCount,
                 Page = page,
                 PageSize = PageSize,
                 TotalPages = totalPages
@@ -147,6 +183,33 @@ namespace FoodOrder.Controllers
                 Message = $"Khách hàng đã hủy đơn {order.OrderCode}."
             });
             await _context.SaveChangesAsync();
+
+            await _hubContext.Clients.Group($"user-{order.Restaurant.OwnerId}")
+                .SendAsync("NotificationReceived", new
+                {
+                    title = "Đơn hàng đã bị hủy",
+                    message = $"Khách hàng đã hủy đơn {order.OrderCode}."
+                });
+            await _hubContext.Clients.Group($"order-{order.Id}")
+                .SendAsync("OrderStatusChanged", new
+                {
+                    orderId = order.Id,
+                    status = OrderStatus.Cancelled.ToString(),
+                    statusLabel = OrderStatus.Cancelled.GetDisplayName()
+                });
+
+            var user = await _userManager.GetUserAsync(User);
+            if (!string.IsNullOrWhiteSpace(user?.Email))
+            {
+                await _emailService.SendOrderStatusEmailAsync(
+                    user.Email,
+                    user.FullName ?? user.Email,
+                    order.OrderCode,
+                    order.Restaurant.Name,
+                    OrderStatus.Cancelled,
+                    order.TotalAmount,
+                    $"Bạn đã hủy thành công đơn hàng {order.OrderCode}.");
+            }
 
             TempData["Message"] = order.PaymentStatus == PaymentStatus.Paid
                 ? $"Đã hủy đơn {order.OrderCode}. Số tiền {order.TotalAmount:N0} đ sẽ được hoàn lại (giả lập)."

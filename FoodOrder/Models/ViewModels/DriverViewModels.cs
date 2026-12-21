@@ -69,6 +69,12 @@ public class DriverOrderDetailsViewModel
     public List<DriverOrderItemViewModel> Items { get; set; } = new();
     public bool IsMine { get; set; }
     public bool DriverIsAvailable { get; set; }
+    public double RestaurantLatitude { get; set; }
+    public double RestaurantLongitude { get; set; }
+    public double DeliveryLatitude { get; set; }
+    public double DeliveryLongitude { get; set; }
+    public double? DriverLatitude { get; set; }
+    public double? DriverLongitude { get; set; }
 }
 
 public class DriverHistoryViewModel

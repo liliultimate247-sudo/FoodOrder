@@ -1,11 +1,14 @@
+using System.Text;
 using FoodOrder.Data;
 using FoodOrder.Infrastructure;
 using FoodOrder.Models.Entities;
 using FoodOrder.Models.Inputs;
 using FoodOrder.Models.ViewModels;
+using FoodOrder.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace FoodOrder.Controllers
 {
@@ -24,17 +27,20 @@ namespace FoodOrder.Controllers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _env;
+        private readonly IEmailNotificationService _emailService;
 
         public AccountController(
             SignInManager<ApplicationUser> signInManager,
             UserManager<ApplicationUser> userManager,
             ApplicationDbContext context,
-            IWebHostEnvironment env)
+            IWebHostEnvironment env,
+            IEmailNotificationService emailService)
         {
             _signInManager = signInManager;
             _userManager = userManager;
             _context = context;
             _env = env;
+            _emailService = emailService;
         }
 
         // GET /Account/Login?returnUrl=/Owner
@@ -44,6 +50,14 @@ namespace FoodOrder.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
+                if (User.IsInRole("Admin"))
+                {
+                    return RedirectToAction("Dashboard", "Admin", new { area = "Admin" });
+                }
+                if (User.IsInRole("RestaurantOwner"))
+                {
+                    return RedirectToAction("Index", "Owner");
+                }
                 return RedirectToLocal(returnUrl);
             }
             ViewData["ShowDemo"] = _env.IsDevelopment();
@@ -119,6 +133,14 @@ namespace FoodOrder.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
+                if (User.IsInRole("Admin"))
+                {
+                    return RedirectToAction("Dashboard", "Admin", new { area = "Admin" });
+                }
+                if (User.IsInRole("RestaurantOwner"))
+                {
+                    return RedirectToAction("Index", "Owner");
+                }
                 return RedirectToAction("Index", "Home");
             }
             return View(new RegisterViewModel());
@@ -308,6 +330,109 @@ namespace FoodOrder.Controllers
             return RedirectToAction(nameof(Manage));
         }
 
+        // GET /Account/ForgotPassword
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult ForgotPassword()
+        {
+            return View(new ForgotPasswordInput());
+        }
+
+        // POST /Account/ForgotPassword
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ForgotPassword(ForgotPasswordInput input)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(input);
+            }
+
+            var email = input.Email.Trim();
+            var user = await _userManager.FindByEmailAsync(email);
+            if (user != null && user.IsActive)
+            {
+                var rawToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+                var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(rawToken));
+                var resetUrl = Url.Action(nameof(ResetPassword), "Account",
+                    new { email = user.Email, token = encodedToken },
+                    protocol: Request.Scheme) ?? string.Empty;
+
+                await _emailService.SendPasswordResetEmailAsync(user.Email!, resetUrl);
+
+                if (_env.IsDevelopment())
+                {
+                    ViewData["DevResetLink"] = resetUrl;
+                }
+            }
+
+            ViewData["ResetEmailSent"] = true;
+            return View(input);
+        }
+
+        // GET /Account/ResetPassword?email=...&token=...
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult ResetPassword(string? email, string? token)
+        {
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
+            {
+                TempData["Error"] = "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.";
+                return RedirectToAction(nameof(ForgotPassword));
+            }
+
+            return View(new ResetPasswordInput
+            {
+                Email = email.Trim(),
+                Token = token.Trim()
+            });
+        }
+
+        // POST /Account/ResetPassword
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetPassword(ResetPasswordInput input)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(input);
+            }
+
+            var user = await _userManager.FindByEmailAsync(input.Email.Trim());
+            if (user == null || !user.IsActive)
+            {
+                TempData["Message"] = "Nếu tài khoản tồn tại, mật khẩu đã được đặt lại. Bạn có thể đăng nhập ngay.";
+                return RedirectToAction(nameof(Login));
+            }
+
+            string decodedToken;
+            try
+            {
+                decodedToken = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(input.Token));
+            }
+            catch
+            {
+                ModelState.AddModelError(string.Empty, "Mã đặt lại mật khẩu không hợp lệ hoặc đã bị hỏng.");
+                return View(input);
+            }
+
+            var result = await _userManager.ResetPasswordAsync(user, decodedToken, input.NewPassword);
+            if (!result.Succeeded)
+            {
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+                return View(input);
+            }
+
+            await _userManager.UpdateSecurityStampAsync(user);
+            TempData["Message"] = "Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.";
+            return RedirectToAction(nameof(Login));
+        }
+
         [HttpGet]
         [AllowAnonymous]
         public IActionResult AccessDenied(string? returnUrl)
@@ -319,6 +444,23 @@ namespace FoodOrder.Controllers
         private async Task<IActionResult> RedirectAfterLoginAsync(ApplicationUser user, string? returnUrl)
         {
             TempData["Message"] = $"Xin chào {user.FullName}!";
+
+            var isAdmin = await _userManager.IsInRoleAsync(user, "Admin");
+            var isOwner = await _userManager.IsInRoleAsync(user, "RestaurantOwner");
+            var isRootReturnUrl = string.IsNullOrWhiteSpace(returnUrl)
+                || returnUrl.Equals("/", StringComparison.OrdinalIgnoreCase)
+                || returnUrl.Equals("/Home", StringComparison.OrdinalIgnoreCase)
+                || returnUrl.Equals("/Home/Index", StringComparison.OrdinalIgnoreCase);
+
+            if (isAdmin && isRootReturnUrl)
+            {
+                return RedirectToAction("Dashboard", "Admin", new { area = "Admin" });
+            }
+            if (isOwner && isRootReturnUrl)
+            {
+                return RedirectToAction("Index", "Owner");
+            }
+
             if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
             {
                 return LocalRedirect(returnUrl);
@@ -329,7 +471,7 @@ namespace FoodOrder.Controllers
             {
                 return RedirectToAction("Dashboard", "Admin", new { area = "Admin" });
             }
-            if (await _userManager.IsInRoleAsync(user, "RestaurantOwner"))
+            if (isOwner)
             {
                 return RedirectToAction("Index", "Owner");
             }

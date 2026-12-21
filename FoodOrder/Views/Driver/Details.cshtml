@@ -21,6 +21,27 @@
                 @if (!string.IsNullOrWhiteSpace(o.Note)) { <div class="small bg-warning-subtle rounded-3 px-2 py-1 mt-3">Ghi chú: @o.Note</div> }
             </div>
         </div>
+
+        @if (Model.IsMine && (o.Status == OrderStatus.Accepted || o.Status == OrderStatus.Preparing || o.Status == OrderStatus.Delivering))
+        {
+            <div class="card border-0 shadow-sm rounded-4 mb-3">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h2 class="h6 fw-bold mb-0"><i class="fas fa-map-marked-alt text-brand me-1"></i>Bản đồ &amp; Chia sẻ vị trí trực tiếp</h2>
+                        <div class="d-flex gap-2">
+                            <button type="button" id="btnShareGps" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                <i class="fas fa-location-arrow me-1"></i>Chia sẻ GPS
+                            </button>
+                            <button type="button" id="btnSimulateRoute" class="btn btn-sm btn-brand rounded-pill px-3">
+                                <i class="fas fa-play me-1"></i>Mô phỏng di chuyển
+                            </button>
+                        </div>
+                    </div>
+                    <div id="driverLiveMap" style="height:250px;border-radius:14px;overflow:hidden;border:1px solid rgba(26,26,26,0.1);"></div>
+                    <div id="driverGpsStatus" class="small text-muted mt-2">Vị trí sẽ được cập nhật trực tiếp lên bản đồ của khách hàng qua SignalR.</div>
+                </div>
+            </div>
+        }
         <div class="card border-0 shadow-sm rounded-4">
             <div class="card-body">
                 <h2 class="h6 fw-bold text-muted mb-3">Món ăn (@Model.Items.Sum(i => i.Quantity) phần)</h2>
@@ -114,6 +135,8 @@
     </div>
 </div>
 @section Scripts {
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script src="~/js/driver.js" asp-append-version="true"></script>
     <script>
         document.querySelectorAll('.quick-reason').forEach(function (btn) {
@@ -122,5 +145,77 @@
                 if (input) input.value = btn.dataset.reason || '';
             });
         });
+
+        (function () {
+            const mapEl = document.getElementById('driverLiveMap');
+            if (!mapEl || typeof L === 'undefined') return;
+
+            const orderId = @o.Id;
+            const restLat = @Model.RestaurantLatitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const restLng = @Model.RestaurantLongitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const destLat = @Model.DeliveryLatitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const destLng = @Model.DeliveryLongitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const statusEl = document.getElementById('driverGpsStatus');
+
+            const map = L.map(mapEl).setView([(restLat + destLat) / 2, (restLng + destLng) / 2], 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+            L.marker([restLat, restLng]).addTo(map).bindPopup('Điểm lấy món');
+            L.marker([destLat, destLng]).addTo(map).bindPopup('Điểm giao khách');
+            const line = L.polyline([[restLat, restLng], [destLat, destLng]], { color: '#7c3aed', weight: 3.5, dashArray: '6,8' }).addTo(map);
+            map.fitBounds(line.getBounds().pad(0.25));
+
+            const driverIcon = L.divIcon({ className: '', html: '<div style="width:32px;height:32px;border-radius:50%;background:#7c3aed;color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 4px 12px rgba(124,58,237,0.45);"><i class="fas fa-motorcycle" style="font-size:13px;"></i></div>', iconSize: [32, 32], iconAnchor: [16, 16] });
+            let myMarker = L.marker([@(Model.DriverLatitude?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? Model.RestaurantLatitude.ToString(System.Globalization.CultureInfo.InvariantCulture)), @(Model.DriverLongitude?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? Model.RestaurantLongitude.ToString(System.Globalization.CultureInfo.InvariantCulture))], { icon: driverIcon }).addTo(map);
+
+            function pushLocation(lat, lng, note) {
+                myMarker.setLatLng([lat, lng]);
+                if (window.FoodOrderRealtime) {
+                    window.FoodOrderRealtime.sendDriverLocation(orderId, lat, lng);
+                }
+                if (statusEl) statusEl.textContent = `${note} (${lat.toFixed(5)}, ${lng.toFixed(5)}) — đã phát trực tiếp tới khách.`;
+            }
+
+            let simTimer = null;
+            document.getElementById('btnSimulateRoute')?.addEventListener('click', function () {
+                if (simTimer) {
+                    clearInterval(simTimer);
+                    simTimer = null;
+                    this.innerHTML = '<i class="fas fa-play me-1"></i>Mô phỏng di chuyển';
+                    return;
+                }
+                let step = 0;
+                const totalSteps = 12;
+                this.innerHTML = '<i class="fas fa-stop me-1"></i>Dừng mô phỏng';
+                simTimer = setInterval(() => {
+                    step++;
+                    const t = Math.min(1, step / totalSteps);
+                    const lat = restLat + (destLat - restLat) * t;
+                    const lng = restLng + (destLng - restLng) * t;
+                    pushLocation(lat, lng, `Đang mô phỏng giao hàng (${Math.round(t * 100)}%)`);
+                    if (step >= totalSteps) {
+                        clearInterval(simTimer);
+                        simTimer = null;
+                        document.getElementById('btnSimulateRoute').innerHTML = '<i class="fas fa-play me-1"></i>Mô phỏng lại';
+                    }
+                }, 1200);
+            });
+
+            let watchId = null;
+            document.getElementById('btnShareGps')?.addEventListener('click', function () {
+                if (!navigator.geolocation) { alert('Trình duyệt không hỗ trợ GPS.'); return; }
+                if (watchId !== null) {
+                    navigator.geolocation.clearWatch(watchId);
+                    watchId = null;
+                    this.innerHTML = '<i class="fas fa-location-arrow me-1"></i>Chia sẻ GPS';
+                    return;
+                }
+                this.innerHTML = '<i class="fas fa-stop me-1"></i>Đang phát GPS';
+                watchId = navigator.geolocation.watchPosition(
+                    (pos) => pushLocation(pos.coords.latitude, pos.coords.longitude, 'Đang chia sẻ GPS thực'),
+                    () => { if (statusEl) statusEl.textContent = 'Không thể truy cập GPS trình duyệt. Bạn có thể dùng nút Mô phỏng di chuyển.'; },
+                    { enableHighAccuracy: true }
+                );
+            });
+        })();
     </script>
 }

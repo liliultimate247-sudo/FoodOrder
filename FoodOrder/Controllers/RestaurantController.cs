@@ -51,19 +51,15 @@ namespace FoodOrder.Controllers
             return View(viewModel);
         }
 
-        // GET /Restaurant/Verified -> Danh sách công khai các quán đã qua kiểm định
+        // GET /Restaurant/Verified -> Chuyển vào mục Kiểm định & Đối tác trong Kênh Chủ Quán
         [HttpGet]
-        public async Task<IActionResult> Verified()
+        public IActionResult Verified()
         {
-            var verifiedCerts = await _context.RestaurantCertifications
-                .AsNoTracking()
-                .Include(rc => rc.Restaurant)
-                .Where(rc => rc.Status == VerificationStatus.Verified
-                    && rc.Restaurant.Status == RestaurantStatus.Approved)
-                .OrderByDescending(rc => rc.ReviewedAt ?? rc.CreatedAt)
-                .ToListAsync();
-
-            return View(verifiedCerts);
+            if (User.Identity?.IsAuthenticated == true && User.IsInRole("RestaurantOwner"))
+            {
+                return RedirectToAction("PartnerHub", "Owner");
+            }
+            return RedirectToAction("Index", "Home");
         }
     }
 }

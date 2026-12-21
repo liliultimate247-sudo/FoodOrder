@@ -1,0 +1,100 @@
+@model List<FoodOrder.Models.Entities.Notification>
+@{
+    ViewData["Title"] = "Thông báo của tôi";
+    var unreadCount = ViewData["UnreadCount"] as int? ?? 0;
+    var unreadOnly = ViewData["UnreadOnly"] as bool? ?? false;
+    var isOwner = User.IsInRole("RestaurantOwner");
+    var isAdmin = User.IsInRole("Admin");
+    if (isOwner)
+    {
+        Layout = "~/Views/Owner/_OwnerLayout.cshtml";
+        ViewData["OwnerTab"] = "notifications";
+        ViewData["OwnerSubtitle"] = "Cập nhật đơn hàng, tài xế và phê duyệt theo thời gian thực";
+    }
+    else if (isAdmin)
+    {
+        Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+        ViewData["AdminSubtitle"] = "Thông báo hệ thống, kiểm duyệt và vận hành theo thời gian thực";
+    }
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            <i class="fas fa-bell text-brand me-2"></i>Trung tâm thông báo
+            @if (unreadCount > 0)
+            {
+                <span class="badge rounded-pill bg-brand ms-1">@unreadCount chưa đọc</span>
+            }
+        </h1>
+        <div class="small text-muted">Tất cả thông báo đơn hàng, tài xế và hệ thống được lưu tại đây</div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a asp-action="Index" asp-route-unreadOnly="false"
+           class="btn btn-sm rounded-pill px-3 @(!unreadOnly ? "btn-brand" : "btn-outline-secondary")">Tất cả</a>
+        <a asp-action="Index" asp-route-unreadOnly="true"
+           class="btn btn-sm rounded-pill px-3 @(unreadOnly ? "btn-brand" : "btn-outline-secondary")">Chưa đọc (@unreadCount)</a>
+        @if (unreadCount > 0)
+        {
+            <form asp-action="MarkAllRead" method="post" class="d-inline">
+                <button type="submit" class="btn btn-sm btn-outline-brand rounded-pill px-3 fw-semibold">
+                    <i class="fas fa-check-double me-1"></i>Đánh dấu đọc hết
+                </button>
+            </form>
+        }
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="bg-white rounded-4 p-5 text-center shadow-sm border">
+        <div class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center rounded-4"
+             style="width:58px;height:58px;background:var(--fo-brand-soft);color:var(--primary);font-size:1.4rem;">
+            <i class="far fa-bell-slash"></i>
+        </div>
+        <h2 class="h6 fw-bold mb-1">@(unreadOnly ? "Bạn đã đọc hết tất cả thông báo" : "Chưa có thông báo nào")</h2>
+        <p class="small text-muted mb-0">Khi có cập nhật mới về đơn hàng hoặc tài khoản, thông báo sẽ hiện ngay tại đây.</p>
+    </div>
+}
+else
+{
+    <div class="vstack gap-2">
+        @foreach (var n in Model)
+        {
+            <div class="card border shadow-sm rounded-4 @(n.IsRead ? "bg-white" : "")"
+                 style="@(n.IsRead ? "border-color:rgba(160,114,72,0.14)!important;" : "background:linear-gradient(135deg,#fffdf8,#fff4e5);border-color:rgba(232,40,26,0.22)!important;")">
+                <div class="card-body p-3 d-flex align-items-start justify-content-between gap-3">
+                    <div class="d-flex align-items-start gap-3 min-w-0">
+                        <span class="rounded-3 d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                              style="width:38px;height:38px;background:@(n.IsRead ? "#f4eee6" : "rgba(232,40,26,0.12)");color:@(n.IsRead ? "#8b7b6e" : "var(--primary)");">
+                            <i class="fas @(n.IsRead ? "fa-envelope-open" : "fa-bell")"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="fw-bold text-dark">@n.Title</span>
+                                @if (!n.IsRead)
+                                {
+                                    <span class="badge rounded-pill bg-brand" style="font-size:0.65rem;">Mới</span>
+                                }
+                            </div>
+                            <p class="small text-muted mb-1">@n.Message</p>
+                            <div class="text-muted" style="font-size:0.74rem;">
+                                <i class="far fa-clock me-1"></i>@n.CreatedAt.ToLocalTime().ToString("HH:mm · dd/MM/yyyy")
+                            </div>
+                        </div>
+                    </div>
+                    @if (!n.IsRead)
+                    {
+                        <form asp-action="MarkRead" asp-route-id="@n.Id" method="post" class="flex-shrink-0">
+                            <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                            <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="Đánh dấu đã đọc">
+                                <i class="fas fa-check"></i>
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}

@@ -402,3 +402,6 @@ FodyWeavers.xsd
 
 # Ảnh người dùng tải lên lúc chạy
 FoodOrder/wwwroot/uploads/
+
+# Email outbox thu nghiem o moi truong Development
+FoodOrder/App_Data/EmailOutbox/

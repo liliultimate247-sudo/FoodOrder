@@ -5,7 +5,15 @@
 }
 
 <div class="fo-filter-bar">
-    <h2 class="h5 fw-bold mb-0">@ViewData["Title"]</h2>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <h2 class="h5 fw-bold mb-0">@ViewData["Title"]</h2>
+        <a asp-action="ExportExcel" asp-route-status="@selectedStatus" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold">
+            <i class="fas fa-file-excel me-1"></i>Xuất Excel
+        </a>
+        <a asp-action="ExportPdf" asp-route-status="@selectedStatus" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold">
+            <i class="fas fa-file-pdf me-1"></i>Xuất PDF
+        </a>
+    </div>
     <div class="fo-seg-group">
         <a asp-action="Orders" class="fo-seg-btn @(selectedStatus == null ? "active" : "")">Tất cả</a>
         @foreach (OrderStatus st in Enum.GetValues(typeof(OrderStatus)))
@@ -40,13 +48,25 @@
                     @foreach (var o in Model)
                     {
                         <tr>
-                            <td class="fw-semibold">@o.OrderCode</td>
+                            <td class="fw-bold">@o.OrderCode</td>
                             <td>@(o.Customer?.FullName ?? "-")</td>
                             <td>@(o.Restaurant?.Name ?? "-")</td>
                             <td>@(o.Driver?.User?.FullName ?? "Chưa nhận")</td>
-                            <td class="fw-semibold">@o.TotalAmount.ToString("N0") đ</td>
-                            <td><span class="badge bg-info text-dark">@o.Status.GetDisplayName()</span></td>
-                            <td class="small text-muted">@o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="fw-bold text-brand text-nowrap tabular-nums">@o.TotalAmount.ToString("N0") đ</td>
+                            <td>
+                                @{
+                                    var oCls = o.Status switch
+                                    {
+                                        OrderStatus.Delivered => "bg-success-subtle text-success",
+                                        OrderStatus.Delivering => "bg-primary-subtle text-primary",
+                                        OrderStatus.Cancelled => "bg-danger-subtle text-danger",
+                                        OrderStatus.Preparing => "bg-warning-subtle text-warning-emphasis",
+                                        _ => "bg-light text-dark border"
+                                    };
+                                }
+                                <span class="badge rounded-pill @oCls px-2 py-1">@o.Status.GetDisplayName()</span>
+                            </td>
+                            <td class="small text-muted text-nowrap">@o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
                             <td class="text-end">
                                 <a asp-action="OrderDetails" asp-route-id="@o.Id"
                                    class="btn btn-sm btn-outline-primary fo-act-btn"

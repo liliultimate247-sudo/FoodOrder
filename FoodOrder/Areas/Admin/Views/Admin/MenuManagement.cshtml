@@ -1,0 +1,561 @@
+@model AdminMenuManagementViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Quản lý thực đơn";
+    ViewData["AdminSubtitle"] = "Trực quan hóa toàn bộ thực đơn theo từng nhà hàng — chạm vào bất kỳ món nào để xem chi tiết & quản lý ngay";
+    const int initialVisiblePerRest = 8;
+    var jsonOpts = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+}
+
+<!-- KPI Strip -->
+<div class="row row-cols-2 row-cols-xl-4 g-3 mb-4">
+    <div class="col">
+        <div class="admin-kpi-card" style="--kpi-accent:#e8281a;--kpi-bg:rgba(232,40,26,0.1);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="admin-kpi-label">Nhà hàng đăng ký</div>
+                    <div class="admin-kpi-value tabular-nums">@Model.TotalRestaurants</div>
+                </div>
+                <span class="admin-kpi-icon"><i class="fas fa-store"></i></span>
+            </div>
+            <div class="admin-kpi-foot"><span>Trang @Model.Page / @Model.TotalPages (@Model.TotalMatchedRestaurants quán khớp)</span></div>
+        </div>
+    </div>
+    <div class="col">
+        <a asp-action="MenuManagement" class="admin-kpi-card" style="--kpi-accent:#3b82f6;--kpi-bg:rgba(59,130,246,0.12);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="admin-kpi-label">Tổng số món ăn</div>
+                    <div class="admin-kpi-value tabular-nums">@Model.TotalDishes</div>
+                </div>
+                <span class="admin-kpi-icon"><i class="fas fa-utensils"></i></span>
+            </div>
+            <div class="admin-kpi-foot"><span>@Model.ApprovedDishes món đã duyệt bán</span></div>
+        </a>
+    </div>
+    <div class="col">
+        <a asp-action="MenuManagement" asp-route-approvalStatus="@FoodApprovalStatus.Pending" class="admin-kpi-card" style="--kpi-accent:#f59e0b;--kpi-bg:rgba(245,158,11,0.14);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="admin-kpi-label">Món chờ duyệt</div>
+                    <div class="admin-kpi-value tabular-nums text-warning-emphasis">@Model.PendingDishes</div>
+                </div>
+                <span class="admin-kpi-icon"><i class="fas fa-hourglass-half"></i></span>
+            </div>
+            <div class="admin-kpi-foot"><span>Bấm để lọc nhanh món chờ duyệt →</span></div>
+        </a>
+    </div>
+    <div class="col">
+        <a asp-action="MenuManagement" asp-route-approvalStatus="@FoodApprovalStatus.Rejected" class="admin-kpi-card" style="--kpi-accent:#dc2626;--kpi-bg:rgba(220,38,38,0.12);">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="admin-kpi-label">Món bị từ chối</div>
+                    <div class="admin-kpi-value tabular-nums text-danger">@Model.RejectedDishes</div>
+                </div>
+                <span class="admin-kpi-icon"><i class="fas fa-times-circle"></i></span>
+            </div>
+            <div class="admin-kpi-foot"><span>Bấm để kiểm tra &amp; xử lý →</span></div>
+        </a>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="admin-surface mb-4">
+    <div class="admin-surface-header">
+        <div>
+            <h1 class="admin-surface-title">
+                <span class="admin-surface-title-icon"><i class="fas fa-sliders-h"></i></span>
+                Bộ lọc thực đơn toàn hệ thống
+            </h1>
+            <div class="admin-surface-sub">Nhấn vào từng thẻ món ăn bên trong khung nhà hàng để mở bảng chi tiết &amp; duyệt/sửa/xóa ngay</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="MenuManagement" asp-route-search="@Model.Search" asp-route-restaurantId="@Model.RestaurantId"
+               class="admin-filter-chip @(Model.ApprovalStatus == null ? "is-active" : null)">Tất cả món</a>
+            <a asp-action="MenuManagement" asp-route-approvalStatus="@FoodApprovalStatus.Approved" asp-route-search="@Model.Search" asp-route-restaurantId="@Model.RestaurantId"
+               class="admin-filter-chip @(Model.ApprovalStatus == FoodApprovalStatus.Approved ? "is-active" : null)">Đã duyệt</a>
+            <a asp-action="MenuManagement" asp-route-approvalStatus="@FoodApprovalStatus.Pending" asp-route-search="@Model.Search" asp-route-restaurantId="@Model.RestaurantId"
+               class="admin-filter-chip @(Model.ApprovalStatus == FoodApprovalStatus.Pending ? "is-active" : null)">Chờ duyệt</a>
+            <a asp-action="MenuManagement" asp-route-approvalStatus="@FoodApprovalStatus.Rejected" asp-route-search="@Model.Search" asp-route-restaurantId="@Model.RestaurantId"
+               class="admin-filter-chip @(Model.ApprovalStatus == FoodApprovalStatus.Rejected ? "is-active" : null)">Từ chối</a>
+        </div>
+    </div>
+    <div class="admin-surface-body">
+        <form asp-action="MenuManagement" method="get" class="row g-2 align-items-end">
+            <input type="hidden" name="approvalStatus" value="@Model.ApprovalStatus" />
+            <div class="col-12 col-md-4">
+                <label for="menuSearch" class="form-label small fw-semibold text-muted">Tìm nhà hàng hoặc tên món</label>
+                <input id="menuSearch" name="search" value="@Model.Search" class="form-control" placeholder="Nhập tên món, danh mục hoặc quán..." />
+            </div>
+            <div class="col-6 col-md-4">
+                <label for="menuRestSelect" class="form-label small fw-semibold text-muted">Chọn nhà hàng</label>
+                <select id="menuRestSelect" name="restaurantId" class="form-select">
+                    <option value="">Tất cả nhà hàng (@Model.TotalRestaurants)</option>
+                    @foreach (var r in Model.AllRestaurants)
+                    {
+                        <option value="@r.Id" selected="@(Model.RestaurantId == r.Id)">@r.Name (@r.Area)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="menuRestStatus" class="form-label small fw-semibold text-muted">Trạng thái quán</label>
+                <select id="menuRestStatus" name="restaurantStatus" class="form-select">
+                    <option value="">Tất cả</option>
+                    <option value="@RestaurantStatus.Approved" selected="@(Model.RestaurantStatus == RestaurantStatus.Approved)">Đã duyệt</option>
+                    <option value="@RestaurantStatus.PendingApproval" selected="@(Model.RestaurantStatus == RestaurantStatus.PendingApproval)">Chờ duyệt</option>
+                    <option value="@RestaurantStatus.Suspended" selected="@(Model.RestaurantStatus == RestaurantStatus.Suspended)">Tạm khóa</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-brand flex-fill fw-semibold"><i class="fas fa-search me-1"></i>Lọc</button>
+                <a asp-action="MenuManagement" class="btn btn-outline-secondary px-3" title="Xóa bộ lọc"><i class="fas fa-redo"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Hidden AntiForgery Token Form for Modal AJAX Actions -->
+<form id="adminMenuAntiForgery" class="d-none">@Html.AntiForgeryToken()</form>
+
+<!-- Large Square-Framed Restaurant Menu Cards -->
+@if (!Model.Groups.Any())
+{
+    <div class="admin-surface p-5 text-center">
+        <i class="fas fa-utensils fs-1 text-muted opacity-50 mb-2"></i>
+        <h2 class="h6 fw-bold">Không tìm thấy nhà hàng hoặc món ăn nào khớp bộ lọc</h2>
+        <a asp-action="MenuManagement" class="btn btn-sm btn-outline-brand rounded-pill px-4 mt-2">Xem toàn bộ thực đơn</a>
+    </div>
+}
+else
+{
+    <div id="adminMenuBoxesRoot" class="row row-cols-1 row-cols-xxl-2 g-4">
+        @foreach (var group in Model.Groups)
+        {
+            var visibleItems = group.Items.Take(initialVisiblePerRest).ToList();
+            var hiddenItems = group.Items.Skip(initialVisiblePerRest).ToList();
+            <div class="col">
+                <section class="admin-menu-box">
+                    <!-- Top: Registered Restaurant Photo + Name + Concise Meta -->
+                    <div class="admin-menu-box-head">
+                        <div class="d-flex align-items-center gap-3 min-w-0">
+                            @if (!string.IsNullOrEmpty(group.ImageUrl))
+                            {
+                                <img src="@group.ImageUrl" alt="@group.RestaurantName" class="admin-menu-rest-photo" loading="lazy" decoding="async" width="68" height="68" />
+                            }
+                            else
+                            {
+                                <div class="admin-menu-rest-fallback">@group.RestaurantName.Substring(0, 1).ToUpperInvariant()</div>
+                            }
+                            <div class="min-w-0">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <h2 class="h6 fw-bold mb-0 text-truncate" title="@group.RestaurantName">@group.RestaurantName</h2>
+                                    @if (group.Status == RestaurantStatus.Approved)
+                                    {
+                                        <span class="badge rounded-pill bg-success-subtle text-success" style="font-size:0.68rem;">Đã duyệt</span>
+                                    }
+                                    else if (group.Status == RestaurantStatus.PendingApproval)
+                                    {
+                                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis" style="font-size:0.68rem;">Chờ duyệt</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-danger-subtle text-danger" style="font-size:0.68rem;">Tạm khóa</span>
+                                    }
+                                </div>
+                                <div class="small text-muted text-truncate">
+                                    <span>@group.CuisineType</span> · <span>@group.Area</span> · <strong class="text-dark">@group.Items.Count món</strong>
+                                    @if (group.PendingCount > 0)
+                                    {
+                                        <span class="text-warning-emphasis fw-semibold"> (@group.PendingCount chờ duyệt)</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                            <a asp-action="CreateMenuItem" asp-route-restaurantId="@group.RestaurantId"
+                               class="btn btn-sm btn-brand rounded-pill px-3 fw-semibold" title="Thêm món mới cho quán">
+                                <i class="fas fa-plus me-1"></i><span class="d-none d-sm-inline">Thêm món</span>
+                            </a>
+                            <a asp-action="RestaurantDetails" asp-route-id="@group.RestaurantId"
+                               class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Chi tiết nhà hàng">
+                                <i class="fas fa-external-link-alt"></i>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Bottom: Minimal Order-Style Dish Tiles (Render 8 immediately, expand rest on demand for 60fps speed!) -->
+                    <div class="admin-menu-box-body">
+                        @if (!group.Items.Any())
+                        {
+                            <div class="text-center py-5 text-muted small">
+                                <i class="fas fa-utensils fs-4 opacity-25 d-block mb-2"></i>
+                                Nhà hàng này chưa có món ăn nào.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="admin-menu-tile-grid" data-rest-grid="@group.RestaurantId">
+                                @foreach (var item in visibleItems)
+                                {
+                                    var img = string.IsNullOrEmpty(item.ImageUrl) ? "/images/sarab/menu/1.jpg" : item.ImageUrl;
+                                    var statusCls = item.ApprovalStatus switch
+                                    {
+                                        FoodApprovalStatus.Approved => "is-approved",
+                                        FoodApprovalStatus.Pending => "is-pending",
+                                        _ => "is-rejected"
+                                    };
+                                    var statusShort = item.ApprovalStatus switch
+                                    {
+                                        FoodApprovalStatus.Approved => "Đã duyệt",
+                                        FoodApprovalStatus.Pending => "Chờ duyệt",
+                                        _ => "Từ chối"
+                                    };
+
+                                    <button type="button"
+                                            class="admin-menu-tile"
+                                            data-admin-dish-id="@item.Id"
+                                            aria-label="Quản lý món @item.Name">
+                                        <div class="admin-menu-tile-media">
+                                            <img src="@img" alt="@item.Name" loading="lazy" decoding="async" width="160" height="138" />
+                                            <span class="admin-menu-tile-badge @statusCls" data-tile-status="@item.Id">@statusShort</span>
+                                            @if (!item.IsAvailable)
+                                            {
+                                                <span class="admin-menu-tile-soldout">Hết món</span>
+                                            }
+                                        </div>
+                                        <div class="admin-menu-tile-info">
+                                            <div class="admin-menu-tile-name" title="@item.Name">@item.Name</div>
+                                            <div class="admin-menu-tile-foot">
+                                                <span class="admin-menu-tile-price tabular-nums">@item.Price.ToString("N0") đ</span>
+                                                <span class="admin-menu-tile-cue" title="Xem chi tiết & quản lý">
+                                                    <i class="fas fa-sliders-h"></i>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </button>
+                                }
+                            </div>
+
+                            @if (hiddenItems.Any())
+                            {
+                                var extraPayload = JsonSerializer.Serialize(hiddenItems.Select(x => new
+                                {
+                                    id = x.Id,
+                                    name = x.Name,
+                                    price = x.Price,
+                                    img = string.IsNullOrEmpty(x.ImageUrl) ? "/images/sarab/menu/1.jpg" : x.ImageUrl,
+                                    status = x.ApprovalStatus.ToString(),
+                                    isAvailable = x.IsAvailable
+                                }), jsonOpts);
+                                <div class="text-center mt-2 pt-2 border-top">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-brand rounded-pill px-3 fw-semibold"
+                                            data-expand-rest="@group.RestaurantId"
+                                            data-extra-items="@extraPayload">
+                                        <i class="fas fa-chevron-down me-1"></i>Xem thêm @hiddenItems.Count món của quán
+                                    </button>
+                                </div>
+                            }
+                        }
+                    </div>
+                </section>
+            </div>
+        }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="mt-4" aria-label="Phân trang nhà hàng">
+            <ul class="pagination justify-content-center flex-wrap gap-1">
+                @for (var p = 1; p <= Model.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Page ? "active" : null)">
+                        <a class="page-link rounded-3"
+                           asp-action="MenuManagement"
+                           asp-route-page="@p"
+                           asp-route-search="@Model.Search"
+                           asp-route-restaurantId="@Model.RestaurantId"
+                           asp-route-approvalStatus="@Model.ApprovalStatus"
+                           asp-route-restaurantStatus="@Model.RestaurantStatus">@p</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}
+
+<!-- Interactive Dish Detail & Management Modal -->
+<div class="modal fade" id="adminMenuManageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <div class="modal-header border-bottom px-4 py-3" style="background:linear-gradient(135deg,#fff,#fdf6ea);">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="mmTitle">Chi tiết &amp; Quản lý món ăn</h5>
+                    <div class="small text-muted" id="mmRestaurant">Đang tải...</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="mmAlert" class="alert d-none small rounded-3 mb-3"></div>
+                <div class="row g-4">
+                    <div class="col-md-5">
+                        <div class="rounded-4 overflow-hidden border bg-light" style="aspect-ratio:1/0.9;">
+                            <img id="mmImg" src="/images/sarab/menu/1.jpg" alt="" class="w-100 h-100 object-fit-cover" />
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mt-3" id="mmBadges"></div>
+                    </div>
+                    <div class="col-md-7 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <span class="badge rounded-pill bg-light text-secondary border" id="mmCategory">Danh mục</span>
+                            <span class="small text-muted" id="mmCreatedAt"></span>
+                        </div>
+                        <h4 class="fw-bold text-dark mb-1" id="mmName">—</h4>
+                        <div class="fs-4 fw-bold text-brand tabular-nums mb-2" id="mmPrice">0 đ</div>
+                        <p class="small text-muted mb-3" id="mmDesc"></p>
+
+                        <div id="mmRejectBox" class="alert alert-danger small rounded-3 py-2 d-none mb-3">
+                            <strong>Lý do từ chối:</strong> <span id="mmRejectReason"></span>
+                        </div>
+
+                        <div id="mmOptionsWrap" class="mb-3 d-none">
+                            <div class="small fw-bold text-dark mb-1"><i class="fas fa-sliders-h text-brand me-1"></i>Tùy chọn / Topping:</div>
+                            <div class="d-flex flex-wrap gap-1" id="mmOptionsList"></div>
+                        </div>
+
+                        <!-- Quick Reject Inline Box -->
+                        <div id="mmRejectFormWrap" class="p-3 rounded-3 border bg-light mb-3 d-none">
+                            <label for="mmRejectInput" class="form-label small fw-bold text-danger">Nhập lý do từ chối món</label>
+                            <textarea id="mmRejectInput" rows="2" class="form-control form-control-sm mb-2" placeholder="Vd: Ảnh không rõ nét, giá bán chưa hợp lý..."></textarea>
+                            <div class="d-flex gap-2">
+                                <button type="button" id="mmConfirmRejectBtn" class="btn btn-sm btn-danger rounded-pill px-3 fw-semibold">Xác nhận từ chối</button>
+                                <button type="button" id="mmCancelRejectBtn" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Hủy</button>
+                            </div>
+                        </div>
+
+                        <!-- Action Bar -->
+                        <div class="mt-auto pt-3 border-top d-flex flex-wrap gap-2" id="mmActionBar">
+                            <button type="button" id="mmApproveBtn" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold d-none">
+                                <i class="fas fa-check me-1"></i>Phê duyệt món
+                            </button>
+                            <button type="button" id="mmOpenRejectBtn" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold d-none">
+                                <i class="fas fa-times me-1"></i>Từ chối
+                            </button>
+                            <form id="mmToggleForm" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" id="mmToggleBtn" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold">
+                                    <i class="fas fa-power-off me-1"></i>Đổi còn/hết
+                                </button>
+                            </form>
+                            <a id="mmEditLink" href="#" class="btn btn-sm btn-brand rounded-pill px-3 fw-semibold">
+                                <i class="fas fa-pen me-1"></i>Sửa chi tiết
+                            </a>
+                            <form id="mmDeleteForm" method="post" class="d-inline ms-auto"
+                                  onsubmit="return confirm('Xóa món ăn này?');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="Xóa món">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const root = document.getElementById('adminMenuBoxesRoot');
+            const modalEl = document.getElementById('adminMenuManageModal');
+            if (!modalEl || !root) return;
+            const modal = new bootstrap.Modal(modalEl);
+            const token = document.querySelector('#adminMenuAntiForgery input[name="__RequestVerificationToken"]')?.value || '';
+
+            let currentDishId = null;
+
+            const mmAlert = document.getElementById('mmAlert');
+            const mmImg = document.getElementById('mmImg');
+            const mmName = document.getElementById('mmName');
+            const mmRestaurant = document.getElementById('mmRestaurant');
+            const mmCategory = document.getElementById('mmCategory');
+            const mmCreatedAt = document.getElementById('mmCreatedAt');
+            const mmPrice = document.getElementById('mmPrice');
+            const mmDesc = document.getElementById('mmDesc');
+            const mmBadges = document.getElementById('mmBadges');
+            const mmRejectBox = document.getElementById('mmRejectBox');
+            const mmRejectReason = document.getElementById('mmRejectReason');
+            const mmOptionsWrap = document.getElementById('mmOptionsWrap');
+            const mmOptionsList = document.getElementById('mmOptionsList');
+            const mmRejectFormWrap = document.getElementById('mmRejectFormWrap');
+            const mmRejectInput = document.getElementById('mmRejectInput');
+            const mmApproveBtn = document.getElementById('mmApproveBtn');
+            const mmOpenRejectBtn = document.getElementById('mmOpenRejectBtn');
+            const mmToggleForm = document.getElementById('mmToggleForm');
+            const mmToggleBtn = document.getElementById('mmToggleBtn');
+            const mmEditLink = document.getElementById('mmEditLink');
+            const mmDeleteForm = document.getElementById('mmDeleteForm');
+
+            function escHtml(s) {
+                return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+            }
+
+            function setAlert(msg, isError) {
+                if (!msg) { mmAlert.classList.add('d-none'); return; }
+                mmAlert.className = `alert small rounded-3 mb-3 ${isError ? 'alert-danger' : 'alert-success'}`;
+                mmAlert.textContent = msg;
+            }
+
+            function renderDish(d) {
+                currentDishId = d.id;
+                setAlert(null);
+                mmRejectFormWrap.classList.add('d-none');
+                mmImg.src = d.imageUrl;
+                mmImg.alt = d.name;
+                mmName.textContent = d.name;
+                mmRestaurant.textContent = `Nhà hàng: ${d.restaurantName}`;
+                mmCategory.textContent = d.categoryName;
+                mmCreatedAt.textContent = d.createdAt;
+                mmPrice.textContent = Number(d.price || 0).toLocaleString('vi-VN') + ' đ';
+                mmDesc.textContent = d.description;
+
+                const statusBadge = d.approvalStatus === 'Approved'
+                    ? '<span class="badge rounded-pill bg-success"><i class="fas fa-check me-1"></i>Đã duyệt</span>'
+                    : d.approvalStatus === 'Pending'
+                        ? '<span class="badge rounded-pill bg-warning text-dark"><i class="fas fa-clock me-1"></i>Chờ duyệt</span>'
+                        : '<span class="badge rounded-pill bg-danger"><i class="fas fa-times me-1"></i>Từ chối</span>';
+                const availBadge = d.isAvailable
+                    ? '<span class="badge rounded-pill bg-success-subtle text-success border">Đang còn món</span>'
+                    : '<span class="badge rounded-pill bg-secondary-subtle text-secondary border">Tạm hết món</span>';
+                mmBadges.innerHTML = statusBadge + availBadge;
+
+                if (d.rejectionReason) {
+                    mmRejectReason.textContent = d.rejectionReason;
+                    mmRejectBox.classList.remove('d-none');
+                } else {
+                    mmRejectBox.classList.add('d-none');
+                }
+
+                if (Array.isArray(d.options) && d.options.length > 0) {
+                    mmOptionsList.innerHTML = d.options.map(o =>
+                        `<span class="badge rounded-pill bg-light text-dark border">${escHtml(o.name)} (+${Number(o.additionalPrice).toLocaleString('vi-VN')}đ)</span>`
+                    ).join('');
+                    mmOptionsWrap.classList.remove('d-none');
+                } else {
+                    mmOptionsWrap.classList.add('d-none');
+                }
+
+                mmApproveBtn.classList.toggle('d-none', d.approvalStatus === 'Approved');
+                mmOpenRejectBtn.classList.toggle('d-none', d.approvalStatus === 'Rejected');
+
+                mmToggleForm.action = `/Admin/Admin/ToggleMenuItemStatus/${d.id}`;
+                mmToggleBtn.innerHTML = d.isAvailable
+                    ? '<i class="fas fa-eye-slash me-1"></i>Đánh dấu hết món'
+                    : '<i class="fas fa-eye me-1"></i>Bật còn món';
+                mmEditLink.href = `/Admin/Admin/EditMenuItem/${d.id}`;
+                mmDeleteForm.action = `/Admin/Admin/DeleteMenuItem/${d.id}`;
+            }
+
+            // Single delegated click handler (zero per-tile listener overhead!)
+            root.addEventListener('click', async (e) => {
+                const expandBtn = e.target.closest('[data-expand-rest]');
+                if (expandBtn) {
+                    const restId = expandBtn.dataset.expandRest;
+                    const grid = root.querySelector(`[data-rest-grid="${restId}"]`);
+                    if (grid) {
+                        try {
+                            const extras = JSON.parse(expandBtn.dataset.extraItems || '[]');
+                            const html = extras.map(item => {
+                                const cls = item.status === 'Approved' ? 'is-approved' : item.status === 'Pending' ? 'is-pending' : 'is-rejected';
+                                const lbl = item.status === 'Approved' ? 'Đã duyệt' : item.status === 'Pending' ? 'Chờ duyệt' : 'Từ chối';
+                                const sold = item.isAvailable ? '' : '<span class="admin-menu-tile-soldout">Hết món</span>';
+                                return `<button type="button" class="admin-menu-tile" data-admin-dish-id="${item.id}" aria-label="Quản lý món ${escHtml(item.name)}">
+                                    <div class="admin-menu-tile-media">
+                                        <img src="${escHtml(item.img)}" alt="${escHtml(item.name)}" loading="lazy" decoding="async" width="160" height="138" />
+                                        <span class="admin-menu-tile-badge ${cls}" data-tile-status="${item.id}">${lbl}</span>${sold}
+                                    </div>
+                                    <div class="admin-menu-tile-info">
+                                        <div class="admin-menu-tile-name" title="${escHtml(item.name)}">${escHtml(item.name)}</div>
+                                        <div class="admin-menu-tile-foot">
+                                            <span class="admin-menu-tile-price tabular-nums">${Number(item.price || 0).toLocaleString('vi-VN')} đ</span>
+                                            <span class="admin-menu-tile-cue" title="Xem chi tiết & quản lý"><i class="fas fa-sliders-h"></i></span>
+                                        </div>
+                                    </div>
+                                </button>`;
+                            }).join('');
+                            grid.insertAdjacentHTML('beforeend', html);
+                            expandBtn.parentElement?.remove();
+                        } catch {}
+                    }
+                    return;
+                }
+
+                const tile = e.target.closest('[data-admin-dish-id]');
+                if (!tile) return;
+                const id = tile.dataset.adminDishId;
+                try {
+                    const res = await fetch(`/Admin/Admin/MenuItemQuickInfo/${id}`);
+                    if (!res.ok) throw new Error();
+                    const data = await res.json();
+                    renderDish(data);
+                    modal.show();
+                } catch {
+                    alert('Không thể tải chi tiết món ăn lúc này.');
+                }
+            });
+
+            mmApproveBtn?.addEventListener('click', () => {
+                if (!currentDishId) return;
+                $.post(`/Admin/Admin/ApproveFood/${currentDishId}`, { __RequestVerificationToken: token })
+                    .done(res => {
+                        if (res.success) {
+                            setAlert(res.message || 'Đã phê duyệt món thành công.', false);
+                            const badge = document.querySelector(`[data-tile-status="${currentDishId}"]`);
+                            if (badge) {
+                                badge.className = 'admin-menu-tile-badge is-approved';
+                                badge.textContent = 'Đã duyệt';
+                            }
+                            mmApproveBtn.classList.add('d-none');
+                            mmOpenRejectBtn.classList.remove('d-none');
+                            mmRejectBox.classList.add('d-none');
+                        }
+                    })
+                    .fail(xhr => setAlert(xhr.responseJSON?.message || 'Lỗi khi duyệt món.', true));
+            });
+
+            mmOpenRejectBtn?.addEventListener('click', () => {
+                mmRejectInput.value = '';
+                mmRejectFormWrap.classList.remove('d-none');
+                mmRejectInput.focus();
+            });
+            document.getElementById('mmCancelRejectBtn')?.addEventListener('click', () => {
+                mmRejectFormWrap.classList.add('d-none');
+            });
+
+            document.getElementById('mmConfirmRejectBtn')?.addEventListener('click', () => {
+                if (!currentDishId) return;
+                const reason = mmRejectInput.value.trim();
+                if (!reason) { setAlert('Vui lòng nhập lý do từ chối món.', true); return; }
+                $.post(`/Admin/Admin/RejectFood/${currentDishId}`, { rejectionReason: reason, __RequestVerificationToken: token })
+                    .done(res => {
+                        if (res.success) {
+                            setAlert(res.message || 'Đã từ chối món ăn.', false);
+                            const badge = document.querySelector(`[data-tile-status="${currentDishId}"]`);
+                            if (badge) {
+                                badge.className = 'admin-menu-tile-badge is-rejected';
+                                badge.textContent = 'Từ chối';
+                            }
+                            mmRejectFormWrap.classList.add('d-none');
+                            mmRejectReason.textContent = reason;
+                            mmRejectBox.classList.remove('d-none');
+                            mmApproveBtn.classList.remove('d-none');
+                            mmOpenRejectBtn.classList.add('d-none');
+                        }
+                    })
+                    .fail(xhr => setAlert(xhr.responseJSON?.message || 'Không thể từ chối món.', true));
+            });
+        })();
+    </script>
+}

@@ -1,69 +1,100 @@
 @model FoodOrder.Models.Inputs.BulkMenuItemInput
 @{
     ViewData["Title"] = "Đăng ký nhiều món ăn";
+    ViewData["OwnerSubtitle"] = "Nhập nhanh toàn bộ thực đơn cùng lúc — tự động gửi Admin phê duyệt";
     ViewData["OwnerTab"] = "bulk";
     var categories = ViewData["Categories"] as List<FoodOrder.Models.Entities.Category> ?? new();
 }
 
-<partial name="_OwnerNav" />
-
-<div class="card border-0 shadow-sm">
-    <div class="card-body p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <div>
-                <h1 class="h4 fw-bold mb-1">@ViewData["Title"]</h1>
-                <p class="text-muted small mb-0">Các món ăn mới đăng ký sẽ tự động ở trạng thái Chờ duyệt để Admin kiểm tra.</p>
-            </div>
-            <button type="button" id="btnAddRow" class="btn btn-sm btn-outline-dark">+ Thêm dòng món</button>
+<div class="owner-surface">
+    <div class="owner-surface-header">
+        <div>
+            <h1 class="owner-surface-title">
+                <span class="owner-surface-title-icon"><i class="fas fa-layer-group"></i></span>
+                Bảng nhập nhanh nhiều món ăn
+                <span class="badge rounded-pill bg-secondary-subtle text-dark tabular-nums" id="bulkRowCounter">@Model.Items.Count dòng</span>
+            </h1>
+            <div class="owner-surface-sub">Các món ăn mới đăng ký sẽ tự động ở trạng thái <strong>Chờ duyệt</strong> để Admin kiểm tra.</div>
         </div>
+        <div class="d-flex gap-2">
+            <button type="button" id="btnAddRow" class="btn btn-sm btn-outline-brand rounded-pill px-3 fw-semibold">
+                <i class="fas fa-plus me-1"></i>Thêm dòng món
+            </button>
+        </div>
+    </div>
 
-        <form asp-action="BulkCreateMenuItems" method="post">
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <div class="owner-surface-body">
+        @if (!categories.Any())
+        {
+            <div class="empty-state">
+                <div class="empty-state-icon"><i class="fas fa-folder-plus"></i></div>
+                <h2 class="h6 fw-bold text-dark mb-1">Cần có danh mục trước khi đăng món</h2>
+                <p class="small mb-3">Hãy tạo ít nhất một danh mục rồi quay lại nhập thực đơn hàng loạt.</p>
+                <a asp-action="Categories" class="btn btn-brand btn-sm rounded-pill px-4">Tạo danh mục ngay</a>
+            </div>
+        }
+        else
+        {
+            <form asp-action="BulkCreateMenuItems" method="post" data-owner-form>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-3 small" role="alert"></div>
 
-            <div class="table-responsive">
-                <table class="table align-middle" id="bulkTable">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Tên món</th>
-                            <th>Danh mục</th>
-                            <th>Giá (đ)</th>
-                            <th>Mô tả</th>
-                            <th class="text-center">Còn món</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @for (int i = 0; i < Model.Items.Count; i++)
-                        {
-                            <tr class="bulk-row">
-                                <td><input name="Items[@i].Name" value="@Model.Items[i].Name" class="form-control form-control-sm" required /></td>
-                                <td>
-                                    <select name="Items[@i].CategoryId" class="form-select form-select-sm" required>
-                                        @foreach (var c in categories)
-                                        {
-                                            <option value="@c.Id" selected="@(Model.Items[i].CategoryId == c.Id)">@c.Name</option>
-                                        }
-                                    </select>
-                                </td>
-                                <td><input name="Items[@i].Price" value="@Model.Items[i].Price" type="number" min="1000" step="1000" class="form-control form-control-sm" required /></td>
-                                <td><input name="Items[@i].Description" value="@Model.Items[i].Description" class="form-control form-control-sm" /></td>
-                                <td class="text-center">
-                                    <input type="checkbox" name="Items[@i].IsAvailable" value="true" class="form-check-input" checked="@Model.Items[i].IsAvailable" />
-                                </td>
-                                <td class="text-end">
-                                    <button type="button" class="btn btn-sm btn-outline-danger btn-remove-row">&times;</button>
-                                </td>
+                <div class="table-responsive rounded-3 border">
+                    <table class="table align-middle mb-0 owner-bulk-table" id="bulkTable">
+                        <thead>
+                            <tr>
+                                <th style="min-width:200px;">Tên món <span class="text-danger">*</span></th>
+                                <th style="min-width:165px;">Danh mục <span class="text-danger">*</span></th>
+                                <th style="width:140px;">Giá bán (đ) <span class="text-danger">*</span></th>
+                                <th style="min-width:210px;">Mô tả ngắn</th>
+                                <th class="text-center" style="width:95px;">Còn món</th>
+                                <th style="width:52px;"></th>
                             </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.Items.Count; i++)
+                            {
+                                <tr class="bulk-row">
+                                    <td>
+                                        <input name="Items[@i].Name" value="@Model.Items[i].Name" class="form-control form-control-sm" placeholder="Vd: Cơm sườn bì" required />
+                                    </td>
+                                    <td>
+                                        <select name="Items[@i].CategoryId" class="form-select form-select-sm" required>
+                                            @foreach (var c in categories)
+                                            {
+                                                <option value="@c.Id" selected="@(Model.Items[i].CategoryId == c.Id)">@c.Name</option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input name="Items[@i].Price" value="@Model.Items[i].Price" type="number" min="1000" step="1000" class="form-control form-control-sm tabular-nums" placeholder="35000" required />
+                                    </td>
+                                    <td>
+                                        <input name="Items[@i].Description" value="@Model.Items[i].Description" class="form-control form-control-sm" placeholder="Thành phần, khẩu phần..." />
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="form-check form-switch d-inline-flex justify-content-center m-0">
+                                            <input type="checkbox" name="Items[@i].IsAvailable" value="true" class="form-check-input" checked="@Model.Items[i].IsAvailable" />
+                                        </div>
+                                    </td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-danger rounded-circle btn-remove-row" style="width:30px;height:30px;padding:0;" title="Xóa dòng">&times;</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
 
-            <div class="d-flex gap-2 mt-3">
-                <button type="submit" class="btn btn-brand px-4">Gửi duyệt danh sách món</button>
-                <a asp-action="Menu" class="btn btn-outline-secondary">Quay lại thực đơn</a>
-            </div>
-        </form>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4">
+                    <a asp-action="Menu" class="btn btn-outline-secondary rounded-pill px-4 fw-semibold">
+                        <i class="fas fa-arrow-left me-1"></i>Quay lại thực đơn
+                    </a>
+                    <button type="submit" class="btn btn-brand rounded-pill px-4 btn-touch fw-semibold">
+                        <i class="fas fa-paper-plane me-2"></i>Gửi duyệt danh sách món
+                    </button>
+                </div>
+            </form>
+        }
     </div>
 </div>
 
@@ -72,14 +103,17 @@
         (function () {
             const tbody = document.querySelector('#bulkTable tbody');
             const btnAdd = document.getElementById('btnAddRow');
+            const counter = document.getElementById('bulkRowCounter');
             if (!tbody || !btnAdd) return;
 
             function reindex() {
-                tbody.querySelectorAll('tr.bulk-row').forEach((tr, idx) => {
+                const rows = tbody.querySelectorAll('tr.bulk-row');
+                rows.forEach((tr, idx) => {
                     tr.querySelectorAll('input, select').forEach(el => {
                         if (el.name) el.name = el.name.replace(/Items\[\d+\]/, `Items[${idx}]`);
                     });
                 });
+                if (counter) counter.textContent = rows.length + ' dòng';
             }
 
             btnAdd.addEventListener('click', () => {
@@ -87,8 +121,11 @@
                 if (!first) return;
                 const clone = first.cloneNode(true);
                 clone.querySelectorAll('input[type="text"], input[type="number"]').forEach(i => i.value = '');
+                const chk = clone.querySelector('input[type="checkbox"]');
+                if (chk) chk.checked = true;
                 tbody.appendChild(clone);
                 reindex();
+                clone.querySelector('input')?.focus();
             });
 
             tbody.addEventListener('click', (e) => {

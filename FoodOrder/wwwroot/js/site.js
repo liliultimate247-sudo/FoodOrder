@@ -22,7 +22,7 @@
     }, { passive: true });
 
     // ------------------------------------------------------------------
-    // 2. Search Overlay Popup (+ '/' hotkey)
+    // 2. Search Overlay Popup (+ '/' hotkey) -> confirms search to /Menu
     // ------------------------------------------------------------------
     const searchBtn = document.getElementById('navSearchBtn');
     const searchOv = document.getElementById('searchOv');
@@ -620,6 +620,45 @@
             this.classList.add('active');
         });
     });
+
+    // ------------------------------------------------------------------
+    // 11. Frosted Hover Mega-Dropdown for "Thực đơn" (with hover-intent delay)
+    // ------------------------------------------------------------------
+    const megaWrap = document.querySelector('.fo-menu-mega-wrap');
+    const megaPanel = megaWrap ? megaWrap.querySelector('.fo-menu-mega-panel') : null;
+    if (megaWrap && megaPanel) {
+        let closeTimer = null;
+
+        const openMega = () => {
+            if (closeTimer) {
+                clearTimeout(closeTimer);
+                closeTimer = null;
+            }
+            megaWrap.classList.add('is-open');
+        };
+
+        const scheduleCloseMega = () => {
+            if (closeTimer) clearTimeout(closeTimer);
+            closeTimer = setTimeout(() => {
+                megaWrap.classList.remove('is-open');
+                closeTimer = null;
+            }, 320);
+        };
+
+        megaWrap.addEventListener('mouseenter', openMega);
+        megaWrap.addEventListener('mouseleave', scheduleCloseMega);
+        megaPanel.addEventListener('mouseenter', openMega);
+        megaPanel.addEventListener('mouseleave', scheduleCloseMega);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') megaWrap.classList.remove('is-open');
+        });
+        document.addEventListener('click', (e) => {
+            if (!megaWrap.contains(e.target)) {
+                megaWrap.classList.remove('is-open');
+            }
+        });
+    }
 
     window.FoodOrderUI = { toast: showToast, flyToCart, updateNavbarCart };
 })();
